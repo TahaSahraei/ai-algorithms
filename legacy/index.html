@@ -1,0 +1,2344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Search Algorithm Visualizer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    /* ============================================================
+       CSS VARIABLES & RESET
+    ============================================================ */
+    :root {
+      --bg:        #0d0f14;
+      --surface:   #13161e;
+      --surface2:  #1a1e2a;
+      --surface3:  #222738;
+      --border:    #2a2f40;
+      --border2:   #353c54;
+      --accent:    #5b8dee;
+      --accent2:   #a78bfa;
+      --accent3:   #34d399;
+      --warn:      #f59e0b;
+      --danger:    #f87171;
+      --text:      #e2e8f0;
+      --text2:     #94a3b8;
+      --text3:     #64748b;
+      --font-mono: 'JetBrains Mono', monospace;
+      --font-ui:   'Syne', sans-serif;
+      --radius:    8px;
+      --radius2:   12px;
+      --shadow:    0 4px 24px rgba(0,0,0,0.4);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-ui);
+      font-size: 14px;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+    button {
+      font-family: var(--font-ui);
+      cursor: pointer;
+      border: none;
+      outline: none;
+    }
+    input, select, textarea {
+      font-family: var(--font-mono);
+      background: var(--surface3);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: var(--radius);
+      padding: 6px 10px;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--accent);
+    }
+    select option { background: var(--surface2); }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--surface); }
+    ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+    /* ============================================================
+       LAYOUT
+    ============================================================ */
+    #app {
+      display: grid;
+      grid-template-rows: 56px 1fr;
+      grid-template-columns: 340px 1fr 320px;
+      height: 100vh;
+      gap: 0;
+    }
+    header {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      padding: 0 20px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      gap: 16px;
+      z-index: 10;
+    }
+    header .logo {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      color: var(--text);
+    }
+    header .logo span { color: var(--accent); }
+    header .subtitle {
+      color: var(--text3);
+      font-size: 12px;
+      font-family: var(--font-mono);
+    }
+    header .spacer { flex: 1; }
+    header .algo-badge {
+      background: var(--surface3);
+      border: 1px solid var(--border2);
+      color: var(--accent2);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 12px;
+      border-radius: 20px;
+      letter-spacing: 0.05em;
+    }
+
+    /* LEFT PANEL */
+    #left-panel {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+
+    /* CENTER */
+    #center-panel {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* RIGHT PANEL */
+    #right-panel {
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ============================================================
+       PANEL SECTIONS
+    ============================================================ */
+    .panel-section {
+      border-bottom: 1px solid var(--border);
+      padding: 16px;
+    }
+    .panel-section:last-child { border-bottom: none; }
+    .section-title {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text3);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .section-title .dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    /* ============================================================
+       ALGORITHM SELECTOR
+    ============================================================ */
+    .algo-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .algo-btn {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text2);
+      padding: 8px 6px;
+      border-radius: var(--radius);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      transition: all 0.15s;
+      text-align: center;
+    }
+    .algo-btn:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+    .algo-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .algo-btn.informed { }
+    .algo-btn.informed.active {
+      background: var(--accent2);
+      border-color: var(--accent2);
+    }
+    .algo-tag {
+      display: inline-block;
+      font-size: 9px;
+      font-family: var(--font-mono);
+      padding: 1px 5px;
+      border-radius: 3px;
+      margin-left: 4px;
+      vertical-align: middle;
+    }
+    .algo-tag.uninformed { background: rgba(91,141,238,0.15); color: var(--accent); }
+    .algo-tag.informed   { background: rgba(167,139,250,0.15); color: var(--accent2); }
+
+    .param-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .param-row label {
+      font-size: 12px;
+      color: var(--text2);
+      min-width: 90px;
+      font-family: var(--font-mono);
+    }
+    .param-row input {
+      flex: 1;
+      padding: 5px 8px;
+    }
+
+    /* ============================================================
+       GRAPH EDITOR
+    ============================================================ */
+    .graph-controls {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .btn-sm {
+      background: var(--surface3);
+      border: 1px solid var(--border);
+      color: var(--text2);
+      padding: 5px 10px;
+      border-radius: var(--radius);
+      font-size: 12px;
+      transition: all 0.15s;
+    }
+    .btn-sm:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+    .btn-sm.danger:hover {
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+    .btn-sm.success {
+      background: rgba(52,211,153,0.1);
+      border-color: var(--accent3);
+      color: var(--accent3);
+    }
+
+    .node-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      max-height: 140px;
+      overflow-y: auto;
+      margin-bottom: 8px;
+    }
+    .node-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 5px 8px;
+      transition: border-color 0.15s;
+    }
+    .node-item:hover { border-color: var(--border2); }
+    .node-circle {
+      width: 22px; height: 22px;
+      border-radius: 50%;
+      background: var(--surface3);
+      border: 2px solid var(--border2);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 10px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      flex-shrink: 0;
+    }
+    .node-circle.start  { border-color: var(--accent3); color: var(--accent3); }
+    .node-circle.goal   { border-color: var(--danger);  color: var(--danger); }
+    .node-name {
+      flex: 1;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+    .node-actions {
+      display: flex;
+      gap: 4px;
+    }
+    .icon-btn {
+      background: none;
+      border: none;
+      color: var(--text3);
+      padding: 2px 4px;
+      font-size: 13px;
+      border-radius: 4px;
+      transition: all 0.15s;
+    }
+    .icon-btn:hover { color: var(--text); background: var(--surface3); }
+    .icon-btn.del:hover { color: var(--danger); }
+
+    .edge-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      max-height: 120px;
+      overflow-y: auto;
+      margin-bottom: 8px;
+    }
+    .edge-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 5px 8px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+    .edge-item .arrow { color: var(--text3); }
+    .edge-item .weight {
+      margin-left: auto;
+      background: var(--surface3);
+      border-radius: 4px;
+      padding: 1px 6px;
+      color: var(--warn);
+      font-size: 11px;
+    }
+
+    .add-form {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .add-form input, .add-form select {
+      flex: 1;
+      min-width: 60px;
+    }
+    .add-form .btn-add {
+      background: var(--accent);
+      color: #fff;
+      padding: 5px 10px;
+      border-radius: var(--radius);
+      font-size: 12px;
+      font-weight: 600;
+      transition: opacity 0.15s;
+    }
+    .add-form .btn-add:hover { opacity: 0.85; }
+
+    /* ============================================================
+       HEURISTIC EDITOR
+    ============================================================ */
+    .heuristic-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .heuristic-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 0;
+    }
+    .heuristic-item .h-node {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      min-width: 36px;
+      color: var(--text);
+    }
+    .heuristic-item .h-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text3);
+    }
+    .heuristic-item input {
+      width: 64px;
+      padding: 4px 6px;
+      text-align: center;
+    }
+
+    /* ============================================================
+       START / GOAL SELECTOR
+    ============================================================ */
+    .state-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .state-row label {
+      font-size: 12px;
+      font-family: var(--font-mono);
+      color: var(--text2);
+      min-width: 50px;
+    }
+    .state-row select { flex: 1; }
+
+    /* ============================================================
+       RUN CONTROLS
+    ============================================================ */
+    .run-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .btn-run {
+      background: var(--accent);
+      color: #fff;
+      padding: 10px;
+      border-radius: var(--radius2);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      transition: all 0.15s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .btn-run:hover { background: #4a7de0; }
+    .btn-run:disabled { opacity: 0.4; cursor: not-allowed; }
+    .step-controls {
+      display: flex;
+      gap: 6px;
+    }
+    .btn-step {
+      flex: 1;
+      background: var(--surface3);
+      border: 1px solid var(--border);
+      color: var(--text2);
+      padding: 7px;
+      border-radius: var(--radius);
+      font-size: 12px;
+      font-weight: 600;
+      transition: all 0.15s;
+    }
+    .btn-step:hover:not(:disabled) {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .btn-step:disabled { opacity: 0.3; cursor: not-allowed; }
+    .btn-step.play {
+      background: rgba(52,211,153,0.1);
+      border-color: var(--accent3);
+      color: var(--accent3);
+    }
+    .btn-step.play:hover { background: rgba(52,211,153,0.2); }
+    .btn-step.reset {
+      background: rgba(248,113,113,0.1);
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+    .speed-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .speed-row label {
+      font-size: 11px;
+      color: var(--text3);
+      font-family: var(--font-mono);
+      min-width: 50px;
+    }
+    .speed-row input[type=range] {
+      flex: 1;
+      padding: 0;
+      background: none;
+      border: none;
+    }
+    .speed-val {
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--text2);
+      min-width: 40px;
+    }
+
+    /* ============================================================
+       GRAPH CANVAS
+    ============================================================ */
+    #canvas-wrapper {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse at 20% 50%, rgba(91,141,238,0.04) 0%, transparent 60%),
+        radial-gradient(ellipse at 80% 20%, rgba(167,139,250,0.04) 0%, transparent 60%),
+        var(--bg);
+    }
+    #graph-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* ============================================================
+       STEP LOG (RIGHT PANEL)
+    ============================================================ */
+    #step-log {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .step-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius2);
+      padding: 10px 12px;
+      transition: all 0.2s;
+      position: relative;
+      overflow: hidden;
+    }
+    .step-card::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 3px;
+      background: var(--border2);
+      border-radius: 2px 0 0 2px;
+    }
+    .step-card.current::before { background: var(--accent); }
+    .step-card.goal-found::before { background: var(--accent3); }
+    .step-card.no-solution::before { background: var(--danger); }
+
+    .step-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .step-num {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      background: var(--surface3);
+      border-radius: 4px;
+      padding: 2px 6px;
+      color: var(--text3);
+    }
+    .step-card.current .step-num { background: var(--accent); color: #fff; }
+    .step-card.goal-found .step-num { background: var(--accent3); color: #fff; }
+
+    .step-action {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+      flex: 1;
+    }
+
+    .step-body {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .step-row {
+      display: flex;
+      gap: 6px;
+      align-items: flex-start;
+      flex-wrap: wrap;
+    }
+    .step-lbl {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text3);
+      min-width: 75px;
+      padding-top: 2px;
+    }
+    .step-val {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text2);
+      flex: 1;
+    }
+    .tag {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      margin: 1px 2px 1px 0;
+      font-weight: 600;
+    }
+    .tag.node     { background: rgba(91,141,238,0.15);  color: var(--accent); border: 1px solid rgba(91,141,238,0.3); }
+    .tag.frontier { background: rgba(245,158,11,0.12);  color: var(--warn);  border: 1px solid rgba(245,158,11,0.3); }
+    .tag.explored { background: rgba(100,116,139,0.15); color: var(--text3); border: 1px solid rgba(100,116,139,0.3); }
+    .tag.path     { background: rgba(52,211,153,0.12);  color: var(--accent3); border: 1px solid rgba(52,211,153,0.3); }
+    .tag.cost     { background: rgba(167,139,250,0.12); color: var(--accent2); border: 1px solid rgba(167,139,250,0.3); }
+    .tag.child    { background: rgba(248,113,113,0.12); color: var(--danger); border: 1px solid rgba(248,113,113,0.3); }
+
+    /* ============================================================
+       RESULT PANEL
+    ============================================================ */
+    .result-block {
+      margin: 12px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius2);
+      padding: 14px;
+      display: none;
+    }
+    .result-block.visible { display: block; }
+    .result-title {
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .result-title.success { color: var(--accent3); }
+    .result-title.failure { color: var(--danger); }
+    .result-stat {
+      display: flex;
+      justify-content: space-between;
+      padding: 4px 0;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+    .result-stat:last-child { border-bottom: none; }
+    .result-stat .key { color: var(--text3); }
+    .result-stat .val { color: var(--text); font-weight: 600; }
+    .result-path {
+      margin-top: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      align-items: center;
+    }
+    .path-arrow { color: var(--text3); font-size: 12px; }
+
+    /* ============================================================
+       PRESET BUTTONS
+    ============================================================ */
+    .preset-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+    }
+    .preset-btn {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text2);
+      padding: 6px 8px;
+      border-radius: var(--radius);
+      font-size: 11px;
+      font-family: var(--font-mono);
+      transition: all 0.15s;
+      text-align: center;
+    }
+    .preset-btn:hover {
+      border-color: var(--accent2);
+      color: var(--accent2);
+    }
+
+    /* ============================================================
+       CANVAS NODE HIGHLIGHT LEGEND
+    ============================================================ */
+    .legend {
+      display: flex;
+      gap: 12px;
+      padding: 8px 14px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10px;
+      font-family: var(--font-mono);
+      color: var(--text3);
+    }
+    .legend-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      border: 2px solid;
+    }
+    .legend-dot.start    { border-color: var(--accent3); background: rgba(52,211,153,0.2); }
+    .legend-dot.goal     { border-color: var(--danger);  background: rgba(248,113,113,0.2); }
+    .legend-dot.frontier { border-color: var(--warn);    background: rgba(245,158,11,0.2); }
+    .legend-dot.explored { border-color: var(--text3);   background: rgba(100,116,139,0.2); }
+    .legend-dot.current  { border-color: var(--accent);  background: rgba(91,141,238,0.2); }
+    .legend-dot.path     { border-color: var(--accent3); background: rgba(52,211,153,0.4); }
+
+    /* Step counter badge */
+    #step-counter {
+      padding: 8px 12px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .counter-lbl { font-size: 11px; color: var(--text3); font-family: var(--font-mono); }
+    .counter-val { font-size: 13px; font-weight: 700; color: var(--accent); font-family: var(--font-mono); }
+
+    /* toast notification */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(60px);
+      background: var(--surface3);
+      border: 1px solid var(--border2);
+      color: var(--text);
+      padding: 10px 20px;
+      border-radius: 30px;
+      font-size: 13px;
+      font-family: var(--font-mono);
+      transition: transform 0.3s ease;
+      z-index: 1000;
+      pointer-events: none;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); }
+
+    /* ============================================================
+       MEDIA QUERY
+    ============================================================ */
+    @media (max-width: 1100px) {
+      #app {
+        grid-template-columns: 300px 1fr 280px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div id="app">
+  <!-- HEADER -->
+  <header>
+    <div class="logo">Created By <span>Taha Sahraei</span></div>
+    <div class="subtitle">BOOM BOOM BOOM</div>
+    <div class="spacer"></div>
+    <div class="algo-badge" id="header-algo-badge">BFS</div>
+  </header>
+
+  <!-- LEFT PANEL -->
+  <div id="left-panel">
+
+    <!-- 1. Algorithm Selector -->
+    <div class="panel-section" id="section-algo">
+      <div class="section-title"><span class="dot"></span>Algorithm</div>
+      <div class="algo-grid" id="algo-grid">
+        <button class="algo-btn active" data-algo="BFS">BFS <span class="algo-tag uninformed">uninformed</span></button>
+        <button class="algo-btn" data-algo="DFS">DFS <span class="algo-tag uninformed">uninformed</span></button>
+        <button class="algo-btn" data-algo="UCS">UCS <span class="algo-tag uninformed">uninformed</span></button>
+        <button class="algo-btn" data-algo="DLS">DLS <span class="algo-tag uninformed">uninformed</span></button>
+        <button class="algo-btn" data-algo="IDS">IDS <span class="algo-tag uninformed">uninformed</span></button>
+        <button class="algo-btn informed" data-algo="GBFS">GBFS <span class="algo-tag informed">informed</span></button>
+        <button class="algo-btn informed" data-algo="ASTAR">A* <span class="algo-tag informed">informed</span></button>
+      </div>
+      <div class="param-row" id="dls-limit-row" style="display:none;">
+        <label>Depth Limit:</label>
+        <input type="number" id="dls-limit" value="3" min="1" max="20" />
+      </div>
+    </div>
+
+    <!-- 2. Start/Goal -->
+    <div class="panel-section">
+      <div class="section-title"><span class="dot" style="background:var(--accent3)"></span>Start / Goal State</div>
+      <div class="state-row">
+        <label>Start:</label>
+        <select id="start-select"></select>
+      </div>
+      <div class="state-row">
+        <label>Goal:</label>
+        <select id="goal-select"></select>
+      </div>
+    </div>
+
+    <!-- 3. Run Controls -->
+    <div class="panel-section">
+      <div class="section-title"><span class="dot" style="background:var(--accent3)"></span>Run</div>
+      <div class="run-controls">
+        <button class="btn-run" id="btn-run">▶ Run Algorithm</button>
+        <div class="step-controls">
+          <button class="btn-step" id="btn-prev" disabled>◀ Prev</button>
+          <button class="btn-step play" id="btn-autoplay" disabled>⚡ Auto</button>
+          <button class="btn-step" id="btn-next" disabled>Next ▶</button>
+        </div>
+        <div class="step-controls">
+          <button class="btn-step reset" id="btn-reset">↺ Reset</button>
+        </div>
+        <div class="speed-row">
+          <label>Speed:</label>
+          <input type="range" id="speed-range" min="100" max="2000" value="800" step="100" />
+          <span class="speed-val" id="speed-val">800ms</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. Presets -->
+    <div class="panel-section">
+      <div class="section-title"><span class="dot" style="background:var(--warn)"></span>Presets</div>
+      <div class="preset-grid">
+        <button class="preset-btn" data-preset="romania">Romania Map</button>
+        <button class="preset-btn" data-preset="simple">Simple Graph</button>
+        <button class="preset-btn" data-preset="tree">Binary Tree</button>
+        <button class="preset-btn" data-preset="grid">Grid 3×3</button>
+      </div>
+    </div>
+
+    <!-- 5. Graph Editor -->
+    <div class="panel-section">
+      <div class="section-title"><span class="dot" style="background:var(--accent2)"></span>Graph Editor — Nodes</div>
+      <div class="graph-controls">
+        <button class="btn-sm" id="btn-layout">⟳ Re-Layout</button>
+        <button class="btn-sm danger" id="btn-clear-graph">⌫ Clear All</button>
+      </div>
+      <div class="node-list" id="node-list"></div>
+      <div class="add-form" id="add-node-form">
+        <input type="text" id="new-node-name" placeholder="Node name" maxlength="6" style="max-width:90px" />
+        <button class="btn-add" id="btn-add-node">+ Node</button>
+      </div>
+    </div>
+
+    <!-- 6. Edge Editor -->
+    <div class="panel-section">
+      <div class="section-title"><span class="dot" style="background:var(--accent2)"></span>Graph Editor — Edges</div>
+      <div class="edge-list" id="edge-list"></div>
+      <div class="add-form" id="add-edge-form">
+        <select id="edge-from" style="max-width:70px"></select>
+        <select id="edge-to"   style="max-width:70px"></select>
+        <input  type="number" id="edge-weight" value="1" min="1" style="max-width:52px" placeholder="w" />
+        <button class="btn-add" id="btn-add-edge">+ Edge</button>
+      </div>
+      <div class="param-row" style="margin-top:6px">
+        <label>Directed:</label>
+        <input type="checkbox" id="directed-toggle" style="width:auto;padding:0;border:none;background:none" />
+      </div>
+    </div>
+
+    <!-- 7. Heuristic -->
+    <div class="panel-section" id="heuristic-section">
+      <div class="section-title"><span class="dot" style="background:var(--accent2)"></span>Heuristic h(n)</div>
+      <div style="font-size:11px;color:var(--text3);font-family:var(--font-mono);margin-bottom:8px;">Used by GBFS and A*</div>
+      <div class="heuristic-list" id="heuristic-list"></div>
+    </div>
+
+  </div>
+
+  <!-- CENTER PANEL -->
+  <div id="center-panel">
+    <div id="canvas-wrapper">
+      <canvas id="graph-canvas"></canvas>
+    </div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot start"></div>Start</div>
+      <div class="legend-item"><div class="legend-dot goal"></div>Goal</div>
+      <div class="legend-item"><div class="legend-dot current"></div>Expanding</div>
+      <div class="legend-item"><div class="legend-dot frontier"></div>Frontier</div>
+      <div class="legend-item"><div class="legend-dot explored"></div>Explored</div>
+      <div class="legend-item"><div class="legend-dot path"></div>Solution Path</div>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div id="right-panel">
+    <div id="step-counter">
+      <span class="counter-lbl">Step:</span>
+      <span class="counter-val" id="step-num-display">—</span>
+      <span class="counter-lbl" style="margin-left:12px">Nodes Explored:</span>
+      <span class="counter-val" id="explored-count-display">0</span>
+    </div>
+    <div class="result-block" id="result-block">
+      <div class="result-title" id="result-title"></div>
+      <div id="result-stats"></div>
+      <div class="result-path" id="result-path"></div>
+    </div>
+    <div id="step-log"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ================================================================
+   TYPE DEFINITIONS (TypeScript-style, pure JS with JSDoc)
+================================================================ */
+
+/**
+ * @typedef {{ id: string }} Node
+ * @typedef {{ from: string, to: string, weight: number }} Edge
+ * @typedef {{ nodes: Node[], edges: Edge[], directed: boolean }} Graph
+ */
+
+/**
+ * @typedef {{
+ *   stepNum: number,
+ *   action: string,
+ *   expanding: string|null,
+ *   frontier: FrontierEntry[],
+ *   explored: string[],
+ *   children: string[],
+ *   pathSoFar: string[]|null,
+ *   note: string|null
+ * }} SearchStep
+ *
+ * @typedef {{ node: string, cost: number, heuristic?: number, f?: number, parent: string|null, depth?: number }} FrontierEntry
+ */
+
+/**
+ * @typedef {{
+ *   found: boolean,
+ *   path: string[],
+ *   cost: number,
+ *   nodesExplored: number,
+ *   steps: SearchStep[]
+ * }} SearchResult
+ */
+
+/* ================================================================
+   GRAPH MODEL
+================================================================ */
+class GraphModel {
+  constructor() {
+    /** @type {Map<string, {x:number,y:number}>} */
+    this.nodePositions = new Map();
+    /** @type {Node[]} */
+    this.nodes = [];
+    /** @type {Edge[]} */
+    this.edges = [];
+    this.directed = false;
+    /** @type {Map<string, number>} */
+    this.heuristics = new Map();
+  }
+
+  addNode(id) {
+    if (this.nodes.find(n => n.id === id)) return false;
+    this.nodes.push({ id });
+    this.heuristics.set(id, 0);
+    return true;
+  }
+
+  removeNode(id) {
+    this.nodes = this.nodes.filter(n => n.id !== id);
+    this.edges = this.edges.filter(e => e.from !== id && e.to !== id);
+    this.nodePositions.delete(id);
+    this.heuristics.delete(id);
+  }
+
+  addEdge(from, to, weight) {
+    // Remove existing edge between these nodes first
+    this.edges = this.edges.filter(e => !(e.from === from && e.to === to));
+    this.edges.push({ from, to, weight: parseFloat(weight) || 1 });
+    return true;
+  }
+
+  removeEdge(from, to) {
+    this.edges = this.edges.filter(e => !(e.from === from && e.to === to));
+  }
+
+  /** @returns {string[]} */
+  getNeighbors(nodeId) {
+    const result = [];
+    for (const e of this.edges) {
+      if (e.from === nodeId) result.push(e.to);
+      if (!this.directed && e.to === nodeId) result.push(e.from);
+    }
+    return [...new Set(result)];
+  }
+
+  getEdgeWeight(from, to) {
+    const e = this.edges.find(e =>
+      (e.from === from && e.to === to) ||
+      (!this.directed && e.from === to && e.to === from)
+    );
+    return e ? e.weight : Infinity;
+  }
+
+  getHeuristic(nodeId) {
+    return this.heuristics.get(nodeId) || 0;
+  }
+
+  setHeuristic(nodeId, value) {
+    this.heuristics.set(nodeId, parseFloat(value) || 0);
+  }
+
+  autoLayout(width, height) {
+    const n = this.nodes.length;
+    if (n === 0) return;
+    const cx = width / 2, cy = height / 2;
+    const r = Math.min(width, height) * 0.35;
+    this.nodes.forEach((node, i) => {
+      const angle = (2 * Math.PI * i / n) - Math.PI / 2;
+      this.nodePositions.set(node.id, {
+        x: cx + r * Math.cos(angle),
+        y: cy + r * Math.sin(angle)
+      });
+    });
+  }
+
+  setPositionIfMissing(nodeId, x, y) {
+    if (!this.nodePositions.has(nodeId)) {
+      this.nodePositions.set(nodeId, { x, y });
+    }
+  }
+}
+
+/* ================================================================
+   SEARCH ALGORITHMS
+================================================================ */
+class SearchAlgorithms {
+  constructor(graph) {
+    /** @type {GraphModel} */
+    this.graph = graph;
+  }
+
+  /**
+   * BFS — Breadth-First Search
+   * @param {string} start @param {string} goal @returns {SearchResult}
+   */
+  bfs(start, goal) {
+    const steps = [];
+    const explored = new Set();
+    // Frontier: [{node, parent, cost, depth}]
+    const frontier = [{ node: start, parent: null, cost: 0, depth: 0 }];
+    // parentMap for path reconstruction
+    const parentMap = new Map([[start, null]]);
+    const costMap = new Map([[start, 0]]);
+    let stepNum = 0;
+
+    steps.push(this._step(++stepNum, `Initialize: Add start node [${start}] to frontier`, null,
+      frontier.map(f => ({ node: f.node, cost: f.cost })), [], [], null, 'FIFO Queue'));
+
+    while (frontier.length > 0) {
+      const current = frontier.shift();
+      if (explored.has(current.node)) continue;
+      explored.add(current.node);
+
+      const pathSoFar = this._reconstructPath(parentMap, current.node);
+      const children = this.graph.getNeighbors(current.node).filter(n => !explored.has(n));
+
+      steps.push(this._step(++stepNum,
+        `Expand node [${current.node}]`,
+        current.node,
+        frontier.map(f => ({ node: f.node, cost: f.cost })),
+        [...explored],
+        children,
+        pathSoFar,
+        `Depth: ${current.depth}`
+      ));
+
+      if (current.node === goal) {
+        return { found: true, path: pathSoFar, cost: costMap.get(goal) || 0,
+          nodesExplored: explored.size, steps };
+      }
+
+      for (const neighbor of children) {
+        if (!frontier.find(f => f.node === neighbor)) {
+          const newCost = current.cost + this.graph.getEdgeWeight(current.node, neighbor);
+          parentMap.set(neighbor, current.node);
+          costMap.set(neighbor, newCost);
+          frontier.push({ node: neighbor, parent: current.node, cost: newCost, depth: current.depth + 1 });
+        }
+      }
+
+      steps.push(this._step(++stepNum,
+        `After expanding [${current.node}]: Added ${children.filter(c => !explored.has(c)).length} child(ren) to frontier`,
+        null,
+        frontier.map(f => ({ node: f.node, cost: f.cost })),
+        [...explored],
+        children,
+        null,
+        `Frontier size: ${frontier.length}`
+      ));
+    }
+
+    steps.push(this._step(++stepNum, 'Frontier empty — No solution found', null, [], [...explored], [], null, null));
+    return { found: false, path: [], cost: 0, nodesExplored: explored.size, steps };
+  }
+
+  /**
+   * DFS — Depth-First Search
+   */
+  dfs(start, goal) {
+    const steps = [];
+    const explored = new Set();
+    const stack = [{ node: start, parent: null, cost: 0, depth: 0 }];
+    const parentMap = new Map([[start, null]]);
+    const costMap = new Map([[start, 0]]);
+    let stepNum = 0;
+
+    steps.push(this._step(++stepNum, `Initialize: Push start node [${start}] onto stack`, null,
+      [{ node: start, cost: 0 }], [], [], null, 'LIFO Stack'));
+
+    while (stack.length > 0) {
+      const current = stack.pop();
+      if (explored.has(current.node)) continue;
+      explored.add(current.node);
+
+      const pathSoFar = this._reconstructPath(parentMap, current.node);
+      const children = this.graph.getNeighbors(current.node).filter(n => !explored.has(n));
+
+      steps.push(this._step(++stepNum,
+        `Pop & expand [${current.node}]`,
+        current.node,
+        stack.map(f => ({ node: f.node, cost: f.cost })),
+        [...explored], children, pathSoFar, `Depth: ${current.depth}`
+      ));
+
+      if (current.node === goal) {
+        return { found: true, path: pathSoFar, cost: costMap.get(goal) || 0,
+          nodesExplored: explored.size, steps };
+      }
+
+      // Push in reverse order so leftmost neighbor is explored first
+      for (const neighbor of [...children].reverse()) {
+        const newCost = current.cost + this.graph.getEdgeWeight(current.node, neighbor);
+        parentMap.set(neighbor, current.node);
+        costMap.set(neighbor, newCost);
+        stack.push({ node: neighbor, parent: current.node, cost: newCost, depth: current.depth + 1 });
+      }
+
+      steps.push(this._step(++stepNum,
+        `Pushed ${children.length} child(ren) of [${current.node}] onto stack`,
+        null,
+        stack.map(f => ({ node: f.node, cost: f.cost })),
+        [...explored], children, null, `Stack size: ${stack.length}`
+      ));
+    }
+
+    steps.push(this._step(++stepNum, 'Stack empty — No solution found', null, [], [...explored], [], null, null));
+    return { found: false, path: [], cost: 0, nodesExplored: explored.size, steps };
+  }
+
+  /**
+   * UCS — Uniform Cost Search
+   */
+  ucs(start, goal) {
+    const steps = [];
+    const explored = new Set();
+    // Priority queue: sorted by cost
+    const frontier = [{ node: start, parent: null, cost: 0 }];
+    const parentMap = new Map([[start, null]]);
+    const costMap = new Map([[start, 0]]);
+    let stepNum = 0;
+
+    steps.push(this._step(++stepNum, `Initialize: Add start [${start}] to priority queue`, null,
+      [{ node: start, cost: 0 }], [], [], null, 'Priority Queue (by g(n))'));
+
+    while (frontier.length > 0) {
+      frontier.sort((a, b) => a.cost - b.cost);
+      const current = frontier.shift();
+      if (explored.has(current.node)) continue;
+      explored.add(current.node);
+
+      const pathSoFar = this._reconstructPath(parentMap, current.node);
+      const children = this.graph.getNeighbors(current.node);
+
+      steps.push(this._step(++stepNum,
+        `Dequeue lowest-cost node [${current.node}], g(n)=${current.cost}`,
+        current.node,
+        frontier.map(f => ({ node: f.node, cost: f.cost })),
+        [...explored], children.filter(c => !explored.has(c)), pathSoFar,
+        `Path cost g(n) = ${current.cost}`
+      ));
+
+      if (current.node === goal) {
+        return { found: true, path: pathSoFar, cost: current.cost,
+          nodesExplored: explored.size, steps };
+      }
+
+      for (const neighbor of children) {
+        if (explored.has(neighbor)) continue;
+        const newCost = current.cost + this.graph.getEdgeWeight(current.node, neighbor);
+        const existing = frontier.find(f => f.node === neighbor);
+        if (!existing) {
+          parentMap.set(neighbor, current.node);
+          costMap.set(neighbor, newCost);
+          frontier.push({ node: neighbor, parent: current.node, cost: newCost });
+        } else if (newCost < existing.cost) {
+          existing.cost = newCost;
+          existing.parent = current.node;
+          parentMap.set(neighbor, current.node);
+          costMap.set(neighbor, newCost);
+        }
+      }
+
+      steps.push(this._step(++stepNum,
+        `Updated frontier after expanding [${current.node}]`,
+        null,
+        frontier.map(f => ({ node: f.node, cost: f.cost })).sort((a,b) => a.cost - b.cost),
+        [...explored], children.filter(c => !explored.has(c)), null,
+        `Next to expand: ${frontier.length > 0 ? frontier.sort((a,b)=>a.cost-b.cost)[0].node : 'none'}`
+      ));
+    }
+
+    steps.push(this._step(++stepNum, 'Frontier empty — No solution found', null, [], [...explored], [], null, null));
+    return { found: false, path: [], cost: 0, nodesExplored: explored.size, steps };
+  }
+
+  /**
+   * DLS — Depth-Limited Search
+   */
+  dls(start, goal, limit) {
+    const steps = [];
+    let nodesExplored = 0;
+    let stepNum = 0;
+
+    steps.push(this._step(++stepNum, `Initialize DLS with depth limit = ${limit}`, null,
+      [{ node: start, cost: 0 }], [], [], null, `Max depth: ${limit}`));
+
+    const result = this._dlsRecursive(start, goal, limit, 0, new Map([[start, null]]),
+      new Set(), steps, { stepNum }, { nodesExplored });
+
+    return {
+      found: result.found,
+      path: result.found ? this._reconstructPath(result.parentMap, goal) : [],
+      cost: result.cost || 0,
+      nodesExplored: result.nodesExplored,
+      steps
+    };
+  }
+
+  _dlsRecursive(node, goal, limit, depth, parentMap, explored, steps, counter, exploredCounter) {
+    explored.add(node);
+    exploredCounter.nodesExplored++;
+    const pathSoFar = this._reconstructPath(parentMap, node);
+    const children = this.graph.getNeighbors(node).filter(n => !explored.has(n));
+
+    steps.push(this._step(++counter.stepNum,
+      `Visit [${node}] at depth ${depth}${depth === limit ? ' (LIMIT REACHED)' : ''}`,
+      node,
+      children.map(c => ({ node: c, cost: depth + 1 })),
+      [...explored],
+      children,
+      pathSoFar,
+      `Depth: ${depth}/${limit}`
+    ));
+
+    if (node === goal) {
+      return { found: true, parentMap, cost: depth, nodesExplored: exploredCounter.nodesExplored };
+    }
+
+    if (depth >= limit) {
+      steps.push(this._step(++counter.stepNum, `[${node}] at depth limit — backtrack`, null,
+        [], [...explored], [], null, 'Depth limit reached'));
+      return { found: false, nodesExplored: exploredCounter.nodesExplored };
+    }
+
+    for (const child of children) {
+      parentMap.set(child, node);
+      const res = this._dlsRecursive(child, goal, limit, depth + 1, parentMap, explored, steps, counter, exploredCounter);
+      if (res.found) return res;
+    }
+
+    return { found: false, nodesExplored: exploredCounter.nodesExplored };
+  }
+
+  /**
+   * IDS — Iterative Deepening Search
+   */
+  ids(start, goal) {
+    const allSteps = [];
+    let totalNodesExplored = 0;
+    let stepNum = 0;
+
+    for (let limit = 0; limit <= this.graph.nodes.length; limit++) {
+      allSteps.push(this._step(++stepNum, `=== IDS Iteration: depth limit = ${limit} ===`, null,
+        [{ node: start, cost: 0 }], [], [], null, `Starting DLS with limit ${limit}`));
+
+      const counter = { stepNum };
+      const exploredCounter = { nodesExplored: 0 };
+      const parentMap = new Map([[start, null]]);
+      const explored = new Set();
+      const result = this._dlsRecursive(start, goal, limit, 0, parentMap, explored, allSteps, counter, exploredCounter);
+      stepNum = counter.stepNum;
+      totalNodesExplored += exploredCounter.nodesExplored;
+
+      if (result.found) {
+        return {
+          found: true,
+          path: this._reconstructPath(result.parentMap, goal),
+          cost: result.cost || 0,
+          nodesExplored: totalNodesExplored,
+          steps: allSteps
+        };
+      }
+    }
+
+    return { found: false, path: [], cost: 0, nodesExplored: totalNodesExplored, steps: allSteps };
+  }
+
+  /**
+   * GBFS — Greedy Best-First Search
+   */
+  gbfs(start, goal) {
+    const steps = [];
+    const explored = new Set();
+    const frontier = [{ node: start, parent: null, cost: 0, h: this.graph.getHeuristic(start) }];
+    const parentMap = new Map([[start, null]]);
+    const costMap = new Map([[start, 0]]);
+    let stepNum = 0;
+
+    steps.push(this._step(++stepNum,
+      `Initialize: Add start [${start}] with h(n)=${this.graph.getHeuristic(start)}`,
+      null, [{ node: start, cost: 0, heuristic: this.graph.getHeuristic(start) }],
+      [], [], null, 'Priority Queue (by h(n) only)'
+    ));
+
+    while (frontier.length > 0) {
+      frontier.sort((a, b) => a.h - b.h);
+      const current = frontier.shift();
+      if (explored.has(current.node)) continue;
+      explored.add(current.node);
+
+      const pathSoFar = this._reconstructPath(parentMap, current.node);
+      const children = this.graph.getNeighbors(current.node).filter(n => !explored.has(n));
+
+      steps.push(this._step(++stepNum,
+        `Expand [${current.node}] — h(n)=${current.h}`,
+        current.node,
+        frontier.map(f => ({ node: f.node, cost: f.cost, heuristic: f.h })),
+        [...explored], children, pathSoFar,
+        `Greedy: choose lowest h(n)`
+      ));
+
+      if (current.node === goal) {
+        return { found: true, path: pathSoFar, cost: costMap.get(goal) || 0,
+          nodesExplored: explored.size, steps };
+      }
+
+      for (const neighbor of children) {
+        if (!frontier.find(f => f.node === neighbor)) {
+          const newCost = current.cost + this.graph.getEdgeWeight(current.node, neighbor);
+          parentMap.set(neighbor, current.node);
+          costMap.set(neighbor, newCost);
+          frontier.push({
+            node: neighbor, parent: current.node,
+            cost: newCost, h: this.graph.getHeuristic(neighbor)
+          });
+        }
+      }
+
+      steps.push(this._step(++stepNum,
+        `Frontier after expanding [${current.node}]`,
+        null,
+        frontier.sort((a,b)=>a.h-b.h).map(f => ({ node: f.node, cost: f.cost, heuristic: f.h })),
+        [...explored], children, null,
+        `Next: ${frontier.length > 0 ? frontier[0].node : 'none'} with h=${frontier.length > 0 ? frontier[0].h : '-'}`
+      ));
+    }
+
+    steps.push(this._step(++stepNum, 'Frontier empty — No solution found', null, [], [...explored], [], null, null));
+    return { found: false, path: [], cost: 0, nodesExplored: explored.size, steps };
+  }
+
+  /**
+   * A* — A-Star Search
+   */
+  astar(start, goal) {
+    const steps = [];
+    const explored = new Set();
+    const gMap = new Map([[start, 0]]);
+    const frontier = [{
+      node: start, parent: null,
+      g: 0, h: this.graph.getHeuristic(start),
+      f: this.graph.getHeuristic(start)
+    }];
+    const parentMap = new Map([[start, null]]);
+    let stepNum = 0;
+
+    steps.push(this._step(++stepNum,
+      `Initialize A*: start [${start}], g=0, h=${this.graph.getHeuristic(start)}, f=${this.graph.getHeuristic(start)}`,
+      null, [{ node: start, cost: 0, heuristic: this.graph.getHeuristic(start), f: this.graph.getHeuristic(start) }],
+      [], [], null, 'Priority Queue (by f(n)=g(n)+h(n))'
+    ));
+
+    while (frontier.length > 0) {
+      frontier.sort((a, b) => a.f - b.f);
+      const current = frontier.shift();
+      if (explored.has(current.node)) continue;
+      explored.add(current.node);
+
+      const pathSoFar = this._reconstructPath(parentMap, current.node);
+      const children = this.graph.getNeighbors(current.node).filter(n => !explored.has(n));
+
+      steps.push(this._step(++stepNum,
+        `Expand [${current.node}] — g=${current.g}, h=${current.h}, f=${current.f.toFixed(2)}`,
+        current.node,
+        frontier.map(f => ({ node: f.node, cost: f.g, heuristic: f.h, f: f.f })),
+        [...explored], children, pathSoFar,
+        `f(n) = g(n) + h(n) = ${current.g} + ${current.h} = ${current.f.toFixed(2)}`
+      ));
+
+      if (current.node === goal) {
+        return { found: true, path: pathSoFar, cost: current.g,
+          nodesExplored: explored.size, steps };
+      }
+
+      for (const neighbor of children) {
+        const edgeW = this.graph.getEdgeWeight(current.node, neighbor);
+        const newG = current.g + edgeW;
+        const existingG = gMap.get(neighbor);
+
+        if (existingG === undefined || newG < existingG) {
+          gMap.set(neighbor, newG);
+          parentMap.set(neighbor, current.node);
+          const h = this.graph.getHeuristic(neighbor);
+          const f = newG + h;
+          const existing = frontier.find(e => e.node === neighbor);
+          if (existing) {
+            existing.g = newG; existing.h = h; existing.f = f;
+            existing.parent = current.node;
+          } else {
+            frontier.push({ node: neighbor, parent: current.node, g: newG, h, f });
+          }
+
+          steps.push(this._step(++stepNum,
+            `Update [${neighbor}]: g=${newG}, h=${h}, f=${f.toFixed(2)}`,
+            null,
+            [{ node: neighbor, cost: newG, heuristic: h, f }],
+            [...explored], [neighbor], null,
+            `Via [${current.node}], edge=${edgeW}`
+          ));
+        }
+      }
+
+      steps.push(this._step(++stepNum,
+        `Frontier re-sorted after expanding [${current.node}]`,
+        null,
+        [...frontier].sort((a,b)=>a.f-b.f).map(f => ({ node: f.node, cost: f.g, heuristic: f.h, f: f.f })),
+        [...explored], [], null,
+        `Next: ${frontier.length > 0 ? frontier[0].node : 'none'} with f=${frontier.length > 0 ? frontier[0].f.toFixed(2) : '-'}`
+      ));
+    }
+
+    steps.push(this._step(++stepNum, 'Frontier empty — No solution found', null, [], [...explored], [], null, null));
+    return { found: false, path: [], cost: 0, nodesExplored: explored.size, steps };
+  }
+
+  // Helpers
+  _reconstructPath(parentMap, node) {
+    const path = [];
+    let cur = node;
+    while (cur !== null && cur !== undefined) {
+      path.unshift(cur);
+      cur = parentMap.get(cur);
+    }
+    return path;
+  }
+
+  _step(stepNum, action, expanding, frontier, explored, children, pathSoFar, note) {
+    return { stepNum, action, expanding, frontier: frontier || [], explored: explored || [],
+      children: children || [], pathSoFar, note };
+  }
+}
+
+/* ================================================================
+   CANVAS RENDERER
+================================================================ */
+class GraphRenderer {
+  constructor(canvas, graph) {
+    /** @type {HTMLCanvasElement} */
+    this.canvas = canvas;
+    /** @type {CanvasRenderingContext2D} */
+    this.ctx = canvas.getContext('2d');
+    /** @type {GraphModel} */
+    this.graph = graph;
+    this.currentStep = null;
+    this.solutionPath = [];
+    this.dragNode = null;
+    this.dragOffX = 0;
+    this.dragOffY = 0;
+    this._bindEvents();
+  }
+
+  _bindEvents() {
+    this.canvas.addEventListener('mousedown', e => this._onMouseDown(e));
+    this.canvas.addEventListener('mousemove', e => this._onMouseMove(e));
+    this.canvas.addEventListener('mouseup', ()   => this._onMouseUp());
+    this.canvas.addEventListener('mouseleave', () => this._onMouseUp());
+  }
+
+  _getPos(e) {
+    const r = this.canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  _nodeAt(x, y) {
+    const R = 22;
+    for (const node of this.graph.nodes) {
+      const pos = this.graph.nodePositions.get(node.id);
+      if (!pos) continue;
+      if ((x - pos.x)**2 + (y - pos.y)**2 < R**2) return node.id;
+    }
+    return null;
+  }
+
+  _onMouseDown(e) {
+    const { x, y } = this._getPos(e);
+    const node = this._nodeAt(x, y);
+    if (node) {
+      this.dragNode = node;
+      const pos = this.graph.nodePositions.get(node);
+      this.dragOffX = x - pos.x;
+      this.dragOffY = y - pos.y;
+    }
+  }
+
+  _onMouseMove(e) {
+    if (!this.dragNode) return;
+    const { x, y } = this._getPos(e);
+    this.graph.nodePositions.set(this.dragNode, {
+      x: x - this.dragOffX,
+      y: y - this.dragOffY
+    });
+    this.render();
+  }
+
+  _onMouseUp() { this.dragNode = null; }
+
+  resize() {
+    const wrapper = this.canvas.parentElement;
+    this.canvas.width  = wrapper.clientWidth;
+    this.canvas.height = wrapper.clientHeight;
+  }
+
+  setState(step, solutionPath) {
+    this.currentStep = step;
+    this.solutionPath = solutionPath || [];
+    this.render();
+  }
+
+  render() {
+    const { ctx, canvas, graph } = this;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    const step = this.currentStep;
+    const frontierNodes = step ? new Set(step.frontier.map(f => f.node)) : new Set();
+    const exploredNodes = step ? new Set(step.explored) : new Set();
+    const pathNodes     = new Set(this.solutionPath);
+    const childNodes    = step ? new Set(step.children) : new Set();
+
+    // Draw edges
+    for (const edge of graph.edges) {
+      const from = graph.nodePositions.get(edge.from);
+      const to   = graph.nodePositions.get(edge.to);
+      if (!from || !to) continue;
+
+      const isPathEdge = this.solutionPath.length > 1 &&
+        this.solutionPath.some((n, i) => i > 0 &&
+          ((this.solutionPath[i-1] === edge.from && n === edge.to) ||
+           (!graph.directed && this.solutionPath[i-1] === edge.to && n === edge.from)));
+
+      ctx.beginPath();
+      ctx.moveTo(from.x, from.y);
+      ctx.lineTo(to.x, to.y);
+      ctx.strokeStyle = isPathEdge ? '#34d399' : '#2a2f40';
+      ctx.lineWidth   = isPathEdge ? 3 : 1.5;
+      ctx.stroke();
+
+      // Arrow for directed
+      if (graph.directed) {
+        this._drawArrow(from, to, isPathEdge ? '#34d399' : '#4a5568');
+      }
+
+      // Weight label
+      const mx = (from.x + to.x) / 2;
+      const my = (from.y + to.y) / 2;
+      ctx.fillStyle = '#f59e0b';
+      ctx.font = 'bold 11px JetBrains Mono, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      // Small background pill
+      const tw = ctx.measureText(String(edge.weight)).width + 8;
+      ctx.fillStyle = '#1a1e2a';
+      this._roundRect(ctx, mx - tw/2, my - 9, tw, 18, 5);
+      ctx.fill();
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillText(String(edge.weight), mx, my);
+    }
+
+    // Draw nodes
+    for (const node of graph.nodes) {
+      const pos = graph.nodePositions.get(node.id);
+      if (!pos) continue;
+
+      const isStart    = node.id === appState.startNode;
+      const isGoal     = node.id === appState.goalNode;
+      const isCurrent  = step && step.expanding === node.id;
+      const isPath     = pathNodes.has(node.id) && this.solutionPath.length > 1;
+      const isFrontier = frontierNodes.has(node.id);
+      const isExplored = exploredNodes.has(node.id);
+      const isChild    = childNodes.has(node.id);
+
+      // Node circle
+      const R = 22;
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, R, 0, Math.PI * 2);
+
+      let fill = '#13161e';
+      let stroke = '#353c54';
+      let strokeW = 1.5;
+
+      if (isPath)     { fill = 'rgba(52,211,153,0.25)'; stroke = '#34d399'; strokeW = 3; }
+      if (isFrontier) { fill = 'rgba(245,158,11,0.18)'; stroke = '#f59e0b'; strokeW = 2; }
+      if (isExplored && !isPath) { fill = 'rgba(100,116,139,0.18)'; stroke = '#475569'; strokeW = 1.5; }
+      if (isChild)    { fill = 'rgba(248,113,113,0.12)'; stroke = '#f87171'; strokeW = 2; }
+      if (isCurrent)  { fill = 'rgba(91,141,238,0.3)'; stroke = '#5b8dee'; strokeW = 3; }
+      if (isStart)    { stroke = '#34d399'; strokeW = isCurrent ? 3 : 2.5; }
+      if (isGoal)     { stroke = '#f87171'; strokeW = isCurrent ? 3 : 2.5; }
+
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = strokeW;
+      ctx.stroke();
+
+      // Glow effect for current
+      if (isCurrent) {
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, R + 6, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(91,141,238,0.3)';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+      }
+
+      // Node label
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = `bold 12px JetBrains Mono, monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(node.id, pos.x, pos.y);
+
+      // Heuristic label
+      const h = graph.getHeuristic(node.id);
+      if (h > 0 || (appState.selectedAlgo === 'GBFS' || appState.selectedAlgo === 'ASTAR')) {
+        ctx.fillStyle = '#a78bfa';
+        ctx.font = '10px JetBrains Mono, monospace';
+        ctx.fillText(`h=${h}`, pos.x, pos.y + R + 12);
+      }
+
+      // Start/Goal badge
+      if (isStart || isGoal) {
+        ctx.fillStyle = isStart ? '#34d399' : '#f87171';
+        ctx.font = 'bold 9px Syne, sans-serif';
+        ctx.fillText(isStart ? 'S' : 'G', pos.x, pos.y - R - 8);
+      }
+
+      // Frontier cost label
+      if (isFrontier && step) {
+        const fe = step.frontier.find(f => f.node === node.id);
+        if (fe) {
+          const label = fe.f !== undefined
+            ? `f=${fe.f.toFixed ? fe.f.toFixed(1) : fe.f}`
+            : `g=${fe.cost}`;
+          ctx.fillStyle = '#f59e0b';
+          ctx.font = '9px JetBrains Mono, monospace';
+          ctx.fillText(label, pos.x, pos.y - R - 8);
+        }
+      }
+    }
+  }
+
+  _drawArrow(from, to, color) {
+    const R = 22;
+    const angle = Math.atan2(to.y - from.y, to.x - from.x);
+    const ex = to.x - R * Math.cos(angle);
+    const ey = to.y - R * Math.sin(angle);
+    const sz = 8;
+    this.ctx.beginPath();
+    this.ctx.moveTo(ex, ey);
+    this.ctx.lineTo(ex - sz * Math.cos(angle - 0.4), ey - sz * Math.sin(angle - 0.4));
+    this.ctx.lineTo(ex - sz * Math.cos(angle + 0.4), ey - sz * Math.sin(angle + 0.4));
+    this.ctx.closePath();
+    this.ctx.fillStyle = color;
+    this.ctx.fill();
+  }
+
+  _roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.arcTo(x + w, y, x + w, y + r, r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+    ctx.lineTo(x + r, y + h);
+    ctx.arcTo(x, y + h, x, y + h - r, r);
+    ctx.lineTo(x, y + r);
+    ctx.arcTo(x, y, x + r, y, r);
+    ctx.closePath();
+  }
+}
+
+/* ================================================================
+   STEP LOG RENDERER (RIGHT PANEL)
+================================================================ */
+class StepLogRenderer {
+  constructor(container) {
+    this.container = container;
+  }
+
+  clear() { this.container.innerHTML = ''; }
+
+  addStep(step, isCurrent, isGoalFound, isNoSolution) {
+    const card = document.createElement('div');
+    card.className = 'step-card' +
+      (isCurrent ? ' current' : '') +
+      (isGoalFound ? ' goal-found' : '') +
+      (isNoSolution ? ' no-solution' : '');
+    card.dataset.step = step.stepNum;
+
+    const isGoalStep = step.action.toLowerCase().includes('goal') ||
+                       (step.pathSoFar && step.pathSoFar[step.pathSoFar.length - 1] === appState.goalNode && step.expanding === appState.goalNode);
+
+    card.innerHTML = `
+      <div class="step-header">
+        <span class="step-num">STEP ${step.stepNum}</span>
+        <span class="step-action">${step.action}</span>
+      </div>
+      <div class="step-body">
+        ${step.expanding ? `
+          <div class="step-row">
+            <span class="step-lbl">Expanding:</span>
+            <span class="step-val"><span class="tag node">${step.expanding}</span></span>
+          </div>` : ''}
+        ${step.frontier.length > 0 ? `
+          <div class="step-row">
+            <span class="step-lbl">Frontier:</span>
+            <span class="step-val">${step.frontier.map(f =>
+              `<span class="tag frontier">${f.node}${f.f !== undefined ? `<sub>f=${typeof f.f === 'number' ? f.f.toFixed(1):f.f}</sub>` : f.cost !== undefined ? `<sub>${f.cost}</sub>` : ''}</span>`
+            ).join('')}</span>
+          </div>` : ''}
+        ${step.children.length > 0 ? `
+          <div class="step-row">
+            <span class="step-lbl">Children:</span>
+            <span class="step-val">${step.children.map(c =>
+              `<span class="tag child">${c}</span>`
+            ).join('')}</span>
+          </div>` : ''}
+        ${step.explored.length > 0 ? `
+          <div class="step-row">
+            <span class="step-lbl">Explored:</span>
+            <span class="step-val">${step.explored.map(e =>
+              `<span class="tag explored">${e}</span>`
+            ).join('')}</span>
+          </div>` : ''}
+        ${step.pathSoFar && step.pathSoFar.length > 1 ? `
+          <div class="step-row">
+            <span class="step-lbl">Path so far:</span>
+            <span class="step-val">${step.pathSoFar.map(p =>
+              `<span class="tag path">${p}</span>`
+            ).join('<span style="color:var(--text3);font-size:10px;margin:0 1px">→</span>')}</span>
+          </div>` : ''}
+        ${step.note ? `
+          <div class="step-row">
+            <span class="step-lbl">Note:</span>
+            <span class="step-val" style="color:var(--text3);font-size:11px">${step.note}</span>
+          </div>` : ''}
+      </div>`;
+
+    this.container.appendChild(card);
+    if (isCurrent) {
+      card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    return card;
+  }
+
+  markCurrent(stepNum) {
+    for (const card of this.container.querySelectorAll('.step-card')) {
+      card.classList.remove('current');
+      if (parseInt(card.dataset.step) === stepNum) {
+        card.classList.add('current');
+        card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+  }
+}
+
+/* ================================================================
+   GRAPH EDITOR UI COMPONENT
+================================================================ */
+class GraphEditorUI {
+  constructor(graph, onUpdate) {
+    this.graph = graph;
+    this.onUpdate = onUpdate;
+    this._bind();
+  }
+
+  _bind() {
+    document.getElementById('btn-add-node').addEventListener('click', () => this._addNode());
+    document.getElementById('btn-add-edge').addEventListener('click', () => this._addEdge());
+    document.getElementById('btn-clear-graph').addEventListener('click', () => this._clearGraph());
+    document.getElementById('btn-layout').addEventListener('click', () => {
+      const canvas = document.getElementById('graph-canvas');
+      this.graph.autoLayout(canvas.width, canvas.height);
+      this.onUpdate();
+    });
+    document.getElementById('directed-toggle').addEventListener('change', e => {
+      this.graph.directed = e.target.checked;
+      this.onUpdate();
+    });
+    document.getElementById('new-node-name').addEventListener('keydown', e => {
+      if (e.key === 'Enter') this._addNode();
+    });
+  }
+
+  _addNode() {
+    const input = document.getElementById('new-node-name');
+    const name = input.value.trim().toUpperCase();
+    if (!name) return;
+    if (this.graph.addNode(name)) {
+      input.value = '';
+      const canvas = document.getElementById('graph-canvas');
+      const angle = Math.random() * 2 * Math.PI;
+      const r = 120 + Math.random() * 80;
+      this.graph.nodePositions.set(name, {
+        x: canvas.width / 2 + r * Math.cos(angle),
+        y: canvas.height / 2 + r * Math.sin(angle)
+      });
+      this.onUpdate();
+    } else {
+      showToast(`Node "${name}" already exists`);
+    }
+  }
+
+  _addEdge() {
+    const from   = document.getElementById('edge-from').value;
+    const to     = document.getElementById('edge-to').value;
+    const weight = document.getElementById('edge-weight').value;
+    if (from === to) { showToast('Cannot add self-loop'); return; }
+    this.graph.addEdge(from, to, weight);
+    this.onUpdate();
+  }
+
+  _clearGraph() {
+    if (!confirm('Clear entire graph?')) return;
+    this.graph.nodes = [];
+    this.graph.edges = [];
+    this.graph.nodePositions.clear();
+    this.graph.heuristics.clear();
+    this.onUpdate();
+  }
+
+  render() {
+    this._renderNodeList();
+    this._renderEdgeList();
+    this._renderNodeSelects();
+    this._renderHeuristics();
+    this._renderStateSelects();
+  }
+
+  _renderNodeList() {
+    const list = document.getElementById('node-list');
+    list.innerHTML = '';
+    for (const node of this.graph.nodes) {
+      const item = document.createElement('div');
+      item.className = 'node-item';
+      const isStart = node.id === appState.startNode;
+      const isGoal  = node.id === appState.goalNode;
+      item.innerHTML = `
+        <div class="node-circle ${isStart ? 'start' : isGoal ? 'goal' : ''}">${node.id}</div>
+        <span class="node-name">${node.id}${isStart ? ' <small style="color:var(--accent3)">(start)</small>' : ''}${isGoal ? ' <small style="color:var(--danger)">(goal)</small>' : ''}</span>
+        <div class="node-actions">
+          <button class="icon-btn del" title="Delete node" onclick="graphEditorUI._deleteNode('${node.id}')">✕</button>
+        </div>`;
+      list.appendChild(item);
+    }
+  }
+
+  _deleteNode(id) {
+    this.graph.removeNode(id);
+    if (appState.startNode === id) appState.startNode = this.graph.nodes[0]?.id || '';
+    if (appState.goalNode  === id) appState.goalNode  = this.graph.nodes[this.graph.nodes.length - 1]?.id || '';
+    this.onUpdate();
+  }
+
+  _renderEdgeList() {
+    const list = document.getElementById('edge-list');
+    list.innerHTML = '';
+    for (const edge of this.graph.edges) {
+      const item = document.createElement('div');
+      item.className = 'edge-item';
+      item.innerHTML = `
+        <span>${edge.from}</span>
+        <span class="arrow">${this.graph.directed ? '→' : '↔'}</span>
+        <span>${edge.to}</span>
+        <span class="weight">${edge.weight}</span>
+        <button class="icon-btn del" title="Delete edge"
+          onclick="graphEditorUI._deleteEdge('${edge.from}','${edge.to}')">✕</button>`;
+      list.appendChild(item);
+    }
+  }
+
+  _deleteEdge(from, to) {
+    this.graph.removeEdge(from, to);
+    this.onUpdate();
+  }
+
+  _renderNodeSelects() {
+    const selects = ['edge-from', 'edge-to'];
+    for (const id of selects) {
+      const sel = document.getElementById(id);
+      const prev = sel.value;
+      sel.innerHTML = this.graph.nodes.map(n =>
+        `<option value="${n.id}" ${n.id === prev ? 'selected' : ''}>${n.id}</option>`
+      ).join('');
+    }
+  }
+
+  _renderHeuristics() {
+    const list = document.getElementById('heuristic-list');
+    list.innerHTML = '';
+    for (const node of this.graph.nodes) {
+      const item = document.createElement('div');
+      item.className = 'heuristic-item';
+      item.innerHTML = `
+        <span class="h-node">${node.id}</span>
+        <span class="h-label">h(${node.id}) =</span>
+        <input type="number" value="${this.graph.getHeuristic(node.id)}"
+               min="0" step="0.5"
+               onchange="graph.setHeuristic('${node.id}', this.value); renderer.render();" />`;
+      list.appendChild(item);
+    }
+  }
+
+  _renderStateSelects() {
+    const nodes = this.graph.nodes.map(n => n.id);
+    const startSel = document.getElementById('start-select');
+    const goalSel  = document.getElementById('goal-select');
+    const prevStart = startSel.value || appState.startNode;
+    const prevGoal  = goalSel.value  || appState.goalNode;
+
+    startSel.innerHTML = nodes.map(n =>
+      `<option value="${n}" ${n === prevStart ? 'selected' : ''}>${n}</option>`
+    ).join('');
+    goalSel.innerHTML = nodes.map(n =>
+      `<option value="${n}" ${n === prevGoal ? 'selected' : ''}>${n}</option>`
+    ).join('');
+
+    if (nodes.includes(prevStart)) { startSel.value = prevStart; appState.startNode = prevStart; }
+    else if (nodes.length > 0) { startSel.value = nodes[0]; appState.startNode = nodes[0]; }
+
+    if (nodes.includes(prevGoal)) { goalSel.value = prevGoal; appState.goalNode = prevGoal; }
+    else if (nodes.length > 1) { goalSel.value = nodes[nodes.length - 1]; appState.goalNode = nodes[nodes.length - 1]; }
+
+    startSel.onchange = e => { appState.startNode = e.target.value; graphEditorUI.render(); renderer.render(); };
+    goalSel.onchange  = e => { appState.goalNode  = e.target.value; graphEditorUI.render(); renderer.render(); };
+  }
+}
+
+/* ================================================================
+   PRESET GRAPHS
+================================================================ */
+const PRESETS = {
+  simple: {
+    nodes: ['A','B','C','D','E','F'],
+    edges: [
+      {from:'A',to:'B',w:4},{from:'A',to:'C',w:2},
+      {from:'B',to:'D',w:5},{from:'B',to:'E',w:1},
+      {from:'C',to:'E',w:8},{from:'C',to:'F',w:10},
+      {from:'D',to:'F',w:2},{from:'E',to:'F',w:3}
+    ],
+    heuristics: {A:10,B:7,C:8,D:3,E:4,F:0},
+    start: 'A', goal: 'F'
+  },
+  romania: {
+    nodes: ['Arad','Zerind','Oradea','Timisoara','Lugoj','Mehadia','Drobeta','Craiova','Rimnicu','Sibiu','Fagaras','Pitesti','Bucharest'],
+    edges: [
+      {from:'Arad',to:'Zerind',w:75},{from:'Arad',to:'Timisoara',w:118},{from:'Arad',to:'Sibiu',w:140},
+      {from:'Zerind',to:'Oradea',w:71},{from:'Oradea',to:'Sibiu',w:151},
+      {from:'Timisoara',to:'Lugoj',w:111},{from:'Lugoj',to:'Mehadia',w:70},
+      {from:'Mehadia',to:'Drobeta',w:75},{from:'Drobeta',to:'Craiova',w:120},
+      {from:'Craiova',to:'Pitesti',w:138},{from:'Craiova',to:'Rimnicu',w:146},
+      {from:'Rimnicu',to:'Sibiu',w:80},{from:'Rimnicu',to:'Pitesti',w:97},
+      {from:'Sibiu',to:'Fagaras',w:99},{from:'Fagaras',to:'Bucharest',w:211},
+      {from:'Pitesti',to:'Bucharest',w:101}
+    ],
+    heuristics: {
+      Arad:366,Zerind:374,Oradea:380,Timisoara:329,Lugoj:244,
+      Mehadia:241,Drobeta:242,Craiova:160,Rimnicu:193,Sibiu:253,
+      Fagaras:176,Pitesti:100,Bucharest:0
+    },
+    start: 'Arad', goal: 'Bucharest'
+  },
+  tree: {
+    nodes: ['A','B','C','D','E','F','G'],
+    edges: [
+      {from:'A',to:'B',w:1},{from:'A',to:'C',w:1},
+      {from:'B',to:'D',w:1},{from:'B',to:'E',w:1},
+      {from:'C',to:'F',w:1},{from:'C',to:'G',w:1}
+    ],
+    heuristics: {A:3,B:2,C:2,D:1,E:1,F:1,G:0},
+    start: 'A', goal: 'G'
+  },
+  grid: {
+    nodes: ['1','2','3','4','5','6','7','8','9'],
+    edges: [
+      {from:'1',to:'2',w:1},{from:'2',to:'3',w:1},
+      {from:'4',to:'5',w:1},{from:'5',to:'6',w:1},
+      {from:'7',to:'8',w:1},{from:'8',to:'9',w:1},
+      {from:'1',to:'4',w:1},{from:'4',to:'7',w:1},
+      {from:'2',to:'5',w:1},{from:'5',to:'8',w:1},
+      {from:'3',to:'6',w:1},{from:'6',to:'9',w:1}
+    ],
+    heuristics: {'1':4,'2':3,'3':2,'4':3,'5':2,'6':1,'7':2,'8':1,'9':0},
+    start: '1', goal: '9'
+  }
+};
+
+/* ================================================================
+   PRESET LAYOUT POSITIONS
+================================================================ */
+function applyPresetLayout(name, graph, canvasW, canvasH) {
+  const cx = canvasW / 2, cy = canvasH / 2;
+  const layouts = {
+    simple: {
+      A:[cx-200,cy], B:[cx-80,cy-100], C:[cx-80,cy+100],
+      D:[cx+60,cy-100], E:[cx+60,cy+100], F:[cx+200,cy]
+    },
+    romania: null, // auto-layout
+    tree: {
+      A:[cx,cy-160], B:[cx-120,cy-40], C:[cx+120,cy-40],
+      D:[cx-200,cy+100], E:[cx-60,cy+100], F:[cx+60,cy+100], G:[cx+200,cy+100]
+    },
+    grid: {
+      '1':[cx-140,cy-100],'2':[cx,cy-100],'3':[cx+140,cy-100],
+      '4':[cx-140,cy],'5':[cx,cy],'6':[cx+140,cy],
+      '7':[cx-140,cy+100],'8':[cx,cy+100],'9':[cx+140,cy+100]
+    }
+  };
+  const layout = layouts[name];
+  if (layout) {
+    for (const [id, [x, y]] of Object.entries(layout)) {
+      graph.nodePositions.set(id, { x, y });
+    }
+  } else {
+    graph.autoLayout(canvasW, canvasH);
+  }
+}
+
+/* ================================================================
+   RESULT PANEL
+================================================================ */
+function renderResult(result) {
+  const block = document.getElementById('result-block');
+  const title = document.getElementById('result-title');
+  const stats = document.getElementById('result-stats');
+  const pathEl = document.getElementById('result-path');
+
+  block.classList.add('visible');
+
+  if (result.found) {
+    title.className = 'result-title success';
+    title.textContent = '✓ Solution Found';
+    stats.innerHTML = `
+      <div class="result-stat"><span class="key">Algorithm</span><span class="val">${appState.selectedAlgo}</span></div>
+      <div class="result-stat"><span class="key">Path Cost</span><span class="val">${result.cost}</span></div>
+      <div class="result-stat"><span class="key">Nodes Explored</span><span class="val">${result.nodesExplored}</span></div>
+      <div class="result-stat"><span class="key">Path Length</span><span class="val">${result.path.length} nodes</span></div>
+      <div class="result-stat"><span class="key">Total Steps</span><span class="val">${result.steps.length}</span></div>`;
+    pathEl.innerHTML = result.path.map((n, i) =>
+      `<span class="tag path">${n}</span>${i < result.path.length - 1 ? '<span class="path-arrow">→</span>' : ''}`
+    ).join('');
+  } else {
+    title.className = 'result-title failure';
+    title.textContent = '✗ No Solution Found';
+    stats.innerHTML = `
+      <div class="result-stat"><span class="key">Algorithm</span><span class="val">${appState.selectedAlgo}</span></div>
+      <div class="result-stat"><span class="key">Nodes Explored</span><span class="val">${result.nodesExplored}</span></div>
+      <div class="result-stat"><span class="key">Total Steps</span><span class="val">${result.steps.length}</span></div>`;
+    pathEl.innerHTML = '<span style="color:var(--danger);font-family:var(--font-mono);font-size:12px">No path exists</span>';
+  }
+}
+
+/* ================================================================
+   APP STATE
+================================================================ */
+const appState = {
+  selectedAlgo: 'BFS',
+  startNode: '',
+  goalNode: '',
+  dlsLimit: 3,
+  searchResult: null,
+  currentStepIdx: 0,
+  autoPlayTimer: null,
+  autoPlaying: false,
+  autoPlaySpeed: 800
+};
+
+/* ================================================================
+   GLOBAL INSTANCES
+================================================================ */
+const graph = new GraphModel();
+const canvas = document.getElementById('graph-canvas');
+const renderer = new GraphRenderer(canvas, graph);
+const stepLog = new StepLogRenderer(document.getElementById('step-log'));
+let graphEditorUI;
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+/* ================================================================
+   MAIN UPDATE FUNCTION
+================================================================ */
+function onGraphUpdated() {
+  graphEditorUI.render();
+  renderer.render();
+}
+
+/* ================================================================
+   STEP NAVIGATION
+================================================================ */
+function showStep(idx) {
+  if (!appState.searchResult) return;
+  const steps = appState.searchResult.steps;
+  idx = Math.max(0, Math.min(idx, steps.length - 1));
+  appState.currentStepIdx = idx;
+  const step = steps[idx];
+
+  // Update canvas
+  const isLast = idx === steps.length - 1;
+  const solutionPath = (isLast && appState.searchResult.found) ? appState.searchResult.path : [];
+  renderer.setState(step, solutionPath);
+
+  // Update step counter
+  document.getElementById('step-num-display').textContent = `${idx + 1} / ${steps.length}`;
+  document.getElementById('explored-count-display').textContent = step.explored.length;
+
+  // Highlight current in log
+  stepLog.markCurrent(step.stepNum);
+
+  // Update buttons
+  document.getElementById('btn-prev').disabled = idx === 0;
+  document.getElementById('btn-next').disabled = idx === steps.length - 1;
+  document.getElementById('btn-autoplay').disabled = idx === steps.length - 1;
+}
+
+function runAlgorithm() {
+  const start = appState.startNode;
+  const goal  = appState.goalNode;
+  if (!start || !goal) { showToast('Please set start and goal nodes'); return; }
+  if (start === goal) { showToast('Start and goal are the same'); return; }
+  if (graph.nodes.length < 2) { showToast('Graph needs at least 2 nodes'); return; }
+
+  stopAutoPlay();
+  stepLog.clear();
+  document.getElementById('result-block').classList.remove('visible');
+
+  const algo = new SearchAlgorithms(graph);
+  let result;
+  try {
+    switch (appState.selectedAlgo) {
+      case 'BFS':   result = algo.bfs(start, goal); break;
+      case 'DFS':   result = algo.dfs(start, goal); break;
+      case 'UCS':   result = algo.ucs(start, goal); break;
+      case 'DLS':   result = algo.dls(start, goal, appState.dlsLimit); break;
+      case 'IDS':   result = algo.ids(start, goal); break;
+      case 'GBFS':  result = algo.gbfs(start, goal); break;
+      case 'ASTAR': result = algo.astar(start, goal); break;
+      default: return;
+    }
+  } catch(e) {
+    showToast('Error: ' + e.message);
+    return;
+  }
+
+  appState.searchResult = result;
+  appState.currentStepIdx = 0;
+
+  // Render all steps in log upfront
+  const isGoalStep = (step) =>
+    step.expanding === goal && result.found &&
+    step.stepNum === result.steps.find(s => s.expanding === goal && result.found)?.stepNum;
+
+  for (const step of result.steps) {
+    stepLog.addStep(step, step.stepNum === 1, isGoalStep(step), false);
+  }
+
+  showStep(0);
+  renderResult(result);
+
+  document.getElementById('btn-prev').disabled = true;
+  document.getElementById('btn-next').disabled = result.steps.length <= 1;
+  document.getElementById('btn-autoplay').disabled = result.steps.length <= 1;
+
+  showToast(`${appState.selectedAlgo}: ${result.steps.length} steps, ${result.nodesExplored} explored`);
+}
+
+function stopAutoPlay() {
+  if (appState.autoPlayTimer) {
+    clearInterval(appState.autoPlayTimer);
+    appState.autoPlayTimer = null;
+  }
+  appState.autoPlaying = false;
+  document.getElementById('btn-autoplay').textContent = '⚡ Auto';
+  document.getElementById('btn-autoplay').className = 'btn-step play';
+}
+
+function toggleAutoPlay() {
+  if (appState.autoPlaying) {
+    stopAutoPlay();
+    return;
+  }
+  appState.autoPlaying = true;
+  document.getElementById('btn-autoplay').textContent = '⏸ Pause';
+  document.getElementById('btn-autoplay').className = 'btn-step';
+  appState.autoPlayTimer = setInterval(() => {
+    const next = appState.currentStepIdx + 1;
+    if (next >= appState.searchResult.steps.length) {
+      stopAutoPlay();
+      return;
+    }
+    showStep(next);
+  }, appState.autoPlaySpeed);
+}
+
+/* ================================================================
+   LOAD PRESET
+================================================================ */
+function loadPreset(name) {
+  const preset = PRESETS[name];
+  if (!preset) return;
+
+  // Clear
+  graph.nodes = [];
+  graph.edges = [];
+  graph.nodePositions.clear();
+  graph.heuristics.clear();
+  graph.directed = false;
+  document.getElementById('directed-toggle').checked = false;
+
+  // Load
+  for (const id of preset.nodes) graph.addNode(id);
+  for (const e of preset.edges) graph.addEdge(e.from, e.to, e.w);
+  for (const [id, h] of Object.entries(preset.heuristics)) graph.setHeuristic(id, h);
+
+  appState.startNode = preset.start;
+  appState.goalNode  = preset.goal;
+
+  // Apply layout after canvas is sized
+  const canvas = document.getElementById('graph-canvas');
+  applyPresetLayout(name, graph, canvas.width || 600, canvas.height || 400);
+
+  // Reset search state
+  appState.searchResult = null;
+  stepLog.clear();
+  document.getElementById('result-block').classList.remove('visible');
+  document.getElementById('step-num-display').textContent = '—';
+  document.getElementById('explored-count-display').textContent = '0';
+  renderer.setState(null, []);
+  stopAutoPlay();
+
+  onGraphUpdated();
+  showToast(`Loaded: ${name}`);
+}
+
+/* ================================================================
+   INIT
+================================================================ */
+function init() {
+  // Size canvas
+  renderer.resize();
+  window.addEventListener('resize', () => {
+    renderer.resize();
+    renderer.render();
+  });
+
+  // Graph editor
+  graphEditorUI = new GraphEditorUI(graph, onGraphUpdated);
+  window.graphEditorUI = graphEditorUI; // for inline event handlers
+
+  // Algorithm selector
+  document.getElementById('algo-grid').addEventListener('click', e => {
+    const btn = e.target.closest('.algo-btn');
+    if (!btn) return;
+    document.querySelectorAll('.algo-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    appState.selectedAlgo = btn.dataset.algo;
+    document.getElementById('header-algo-badge').textContent = appState.selectedAlgo;
+    document.getElementById('dls-limit-row').style.display =
+      appState.selectedAlgo === 'DLS' ? 'flex' : 'none';
+  });
+
+  document.getElementById('dls-limit').addEventListener('change', e => {
+    appState.dlsLimit = parseInt(e.target.value) || 3;
+  });
+
+  // Run controls
+  document.getElementById('btn-run').addEventListener('click', runAlgorithm);
+  document.getElementById('btn-prev').addEventListener('click', () => {
+    stopAutoPlay();
+    showStep(appState.currentStepIdx - 1);
+  });
+  document.getElementById('btn-next').addEventListener('click', () => {
+    showStep(appState.currentStepIdx + 1);
+  });
+  document.getElementById('btn-autoplay').addEventListener('click', toggleAutoPlay);
+  document.getElementById('btn-reset').addEventListener('click', () => {
+    stopAutoPlay();
+    appState.searchResult = null;
+    stepLog.clear();
+    document.getElementById('result-block').classList.remove('visible');
+    document.getElementById('step-num-display').textContent = '—';
+    document.getElementById('explored-count-display').textContent = '0';
+    renderer.setState(null, []);
+  });
+
+  // Speed
+  const speedRange = document.getElementById('speed-range');
+  const speedVal   = document.getElementById('speed-val');
+  speedRange.addEventListener('input', () => {
+    const val = parseInt(speedRange.value);
+    appState.autoPlaySpeed = 2100 - val; // invert: higher = faster
+    speedVal.textContent = (2100 - val) + 'ms';
+  });
+  speedVal.textContent = (2100 - parseInt(speedRange.value)) + 'ms';
+
+  // Presets
+  document.querySelectorAll('.preset-btn').forEach(btn => {
+    btn.addEventListener('click', () => loadPreset(btn.dataset.preset));
+  });
+
+  // Load default preset
+  loadPreset('simple');
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
