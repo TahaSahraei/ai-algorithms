@@ -1,4 +1,20 @@
-export const PRESETS = {
+import type { GraphModel } from './graph';
+
+export interface PresetEdge {
+  from: string;
+  to: string;
+  w: number;
+}
+
+export interface Preset {
+  nodes: string[];
+  edges: PresetEdge[];
+  heuristics: Record<string, number>;
+  start: string;
+  goal: string;
+}
+
+export const PRESETS: Record<string, Preset> = {
   simple: {
     nodes: ['A','B','C','D','E','F'],
     edges: [
@@ -54,9 +70,11 @@ export const PRESETS = {
   }
 };
 
-export function applyPresetLayout(name, graph, canvasW, canvasH) {
+type Point = [number, number];
+
+export function applyPresetLayout(name: string, graph: GraphModel, canvasW: number, canvasH: number): void {
   const cx = canvasW / 2, cy = canvasH / 2;
-  const layouts = {
+  const layouts: Record<string, Record<string, Point> | null> = {
     simple: {
       A:[cx-200,cy], B:[cx-80,cy-100], C:[cx-80,cy+100],
       D:[cx+60,cy-100], E:[cx+60,cy+100], F:[cx+200,cy]
@@ -81,5 +99,3 @@ export function applyPresetLayout(name, graph, canvasW, canvasH) {
     graph.autoLayout(canvasW, canvasH);
   }
 }
-
-

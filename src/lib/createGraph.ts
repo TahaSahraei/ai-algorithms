@@ -1,10 +1,10 @@
-import { GraphModel } from './graph.js';
-import { PRESETS, applyPresetLayout } from './presets.js';
+import { GraphModel } from './graph';
+import { PRESETS, applyPresetLayout } from './presets';
 
 export const STAGE_WIDTH = 800;
 export const STAGE_HEIGHT = 560;
 
-export function cloneGraph(graph) {
+export function cloneGraph(graph: GraphModel): GraphModel {
   const next = new GraphModel();
   next.nodes = graph.nodes.map((node) => ({ ...node }));
   next.edges = graph.edges.map((edge) => ({ ...edge }));
@@ -16,7 +16,7 @@ export function cloneGraph(graph) {
   return next;
 }
 
-export function createPresetGraph(name) {
+export function createPresetGraph(name: string): GraphModel {
   const preset = PRESETS[name];
   if (!preset) throw new Error(`Unknown preset: ${name}`);
   const graph = new GraphModel();

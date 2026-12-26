@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import GraphLabels, { projectGraphPosition } from './GraphLabels.jsx';
-import { createPresetGraph } from '../lib/createGraph.js';
+import GraphLabels, { projectGraphPosition } from './GraphLabels';
+import { createPresetGraph } from '../lib/createGraph';
+import type { SearchStep } from '../lib/search';
 
 describe('graph labels', () => {
   it('shows node names, edge weights, and heuristic values before a search starts', () => {
@@ -31,9 +32,19 @@ describe('graph labels', () => {
 
   it('shows frontier scores and zero heuristics for informed search', () => {
     const graph = createPresetGraph('simple');
+    const step: SearchStep = {
+      stepNum: 1,
+      action: 'Expand',
+      expanding: null,
+      frontier: [{ node: 'B', cost: 4, f: 11 }],
+      explored: [],
+      children: [],
+      pathSoFar: null,
+      note: null,
+    };
     const html = renderToStaticMarkup(React.createElement(GraphLabels, {
       graph,
-      step: { frontier: [{ node: 'B', cost: 4, f: 11 }], explored: [], children: [] },
+      step,
       startNode: 'A', goalNode: 'F', selectedAlgo: 'ASTAR',
       viewport: { width: 800, height: 560, scale: 1 },
     }));

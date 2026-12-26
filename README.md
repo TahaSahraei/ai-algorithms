@@ -52,13 +52,13 @@ pnpm preview
 ## Project structure
 
 ```text
-src/App.jsx                 React controls, playback, step log, results
-src/components/GraphScene.jsx  Three.js graph scene and node dragging
-src/components/GraphLabels.jsx  Crisp labels aligned with the 3D graph
-src/lib/graph.js            Graph model
-src/lib/search.js           Search algorithms and step snapshots
-src/lib/presets.js          Example graphs and layouts
-src/lib/createGraph.js      Preset construction and graph cloning
+src/App.tsx                 React controls, playback, step log, results
+src/components/GraphScene.tsx  Three.js graph scene and node dragging
+src/components/GraphLabels.tsx  Crisp labels aligned with the 3D graph
+src/lib/graph.ts            Graph model
+src/lib/search.ts           Search algorithms and step snapshots
+src/lib/presets.ts          Example graphs and layouts
+src/lib/createGraph.ts      Preset construction and graph cloning
 src/styles.css              Application styling
 legacy/index.html           Original single-file implementation
 ```

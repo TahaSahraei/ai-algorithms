@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import App from './App.jsx';
+import App from './App';
 
 describe('initial application', () => {
   it('renders the seven algorithms, graph controls, and default preset', () => {

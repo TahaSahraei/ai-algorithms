@@ -1,13 +1,30 @@
-import { STAGE_HEIGHT, STAGE_WIDTH } from '../lib/createGraph.js';
+import { STAGE_HEIGHT, STAGE_WIDTH } from '../lib/createGraph';
+import type { GraphModel, Position } from '../lib/graph';
+import type { SearchStep } from '../lib/search';
 
-export function projectGraphPosition(position, viewport) {
+export interface Viewport {
+  width: number;
+  height: number;
+  scale: number;
+}
+
+interface GraphLabelsProps {
+  graph: GraphModel;
+  step: SearchStep | null;
+  startNode: string;
+  goalNode: string;
+  selectedAlgo: string;
+  viewport: Viewport;
+}
+
+export function projectGraphPosition(position: Position, viewport: Viewport): Position {
   return {
     x: viewport.width / 2 + (position.x - STAGE_WIDTH / 2) * viewport.scale,
     y: viewport.height / 2 + (position.y - STAGE_HEIGHT / 2) * viewport.scale,
   };
 }
 
-export default function GraphLabels({ graph, step, startNode, goalNode, selectedAlgo, viewport }) {
+export default function GraphLabels({ graph, step, startNode, goalNode, selectedAlgo, viewport }: GraphLabelsProps) {
   if (!viewport.width || !viewport.height) return null;
 
   const informed = selectedAlgo === 'GBFS' || selectedAlgo === 'ASTAR';

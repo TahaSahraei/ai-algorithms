@@ -1,9 +1,28 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { SearchAlgorithms } from './lib/search.js';
-import { PRESETS } from './lib/presets.js';
-import { cloneGraph, createPresetGraph, STAGE_HEIGHT, STAGE_WIDTH } from './lib/createGraph.js';
+import type { ReactNode, Ref } from 'react';
+import { SearchAlgorithms } from './lib/search';
+import type { SearchResult, SearchStep } from './lib/search';
+import { PRESETS } from './lib/presets';
+import { cloneGraph, createPresetGraph, STAGE_HEIGHT, STAGE_WIDTH } from './lib/createGraph';
+import type { GraphModel, Position } from './lib/graph';
 
-const ALGORITHMS = [
+type AlgorithmId = 'BFS' | 'DFS' | 'UCS' | 'DLS' | 'IDS' | 'GBFS' | 'ASTAR';
+type AlgorithmType = 'uninformed' | 'informed';
+
+interface AlgorithmInfo {
+  id: AlgorithmId;
+  label: string;
+  type: AlgorithmType;
+  name: string;
+  detail: string;
+}
+
+interface SearchRun {
+  algorithm: AlgorithmId;
+  data: SearchResult;
+}
+
+const ALGORITHMS: AlgorithmInfo[] = [
   { id: 'BFS', label: 'BFS', type: 'uninformed', name: 'Breadth-first search', detail: 'Explores level by level with a FIFO queue.' },
   { id: 'DFS', label: 'DFS', type: 'uninformed', name: 'Depth-first search', detail: 'Follows one branch at a time with a stack.' },
   { id: 'UCS', label: 'UCS', type: 'uninformed', name: 'Uniform-cost search', detail: 'Expands the frontier node with the lowest path cost.' },
@@ -13,22 +32,30 @@ const ALGORITHMS = [
   { id: 'ASTAR', label: 'A*', type: 'informed', name: 'A* search', detail: 'Balances path cost and heuristic: f(n) = g(n) + h(n).' },
 ];
 
-const PRESET_LABELS = { romania: 'Romania Map', simple: 'Simple Graph', tree: 'Binary Tree', grid: 'Grid 3×3' };
-const EMPTY_PATH = [];
-const GraphScene = lazy(() => import('./components/GraphScene.jsx'));
+const PRESET_LABELS: Record<string, string> = { romania: 'Romania Map', simple: 'Simple Graph', tree: 'Binary Tree', grid: 'Grid 3×3' };
+const EMPTY_PATH: string[] = [];
+const GraphScene = lazy(() => import('./components/GraphScene'));
 
-function Section({ title, color, children }) {
+function Section({ title, color, children }: { title: string; color: string; children: ReactNode }) {
   return <section className="panel-section">
     <h2 className="section-title"><span className="dot" style={{ background: color }} />{title}</h2>
     {children}
   </section>;
 }
 
-function TagList({ values, type }) {
+function TagList({ values, type }: { values: string[]; type: string }) {
   return values.map((value, index) => <span className={`tag ${type}`} key={`${value}-${index}`}>{value}</span>);
 }
 
-function StepCard({ step, active, goal, onClick, innerRef }) {
+interface StepCardProps {
+  step: SearchStep;
+  active: boolean;
+  goal: boolean;
+  onClick: () => void;
+  innerRef: Ref<HTMLButtonElement> | null;
+}
+
+function StepCard({ step, active, goal, onClick, innerRef }: StepCardProps) {
   return <button ref={innerRef} type="button" className={`step-card ${active ? 'current' : ''} ${goal ? 'goal-found' : ''}`} onClick={onClick} aria-current={active ? 'step' : undefined}>
     <span className="step-header"><span className="step-num">STEP {step.stepNum}</span><span className="step-action">{step.action}</span></span>
     <span className="step-body">
@@ -36,25 +63,32 @@ function StepCard({ step, active, goal, onClick, innerRef }) {
       {step.frontier.length > 0 && <span className="step-row"><span className="step-lbl">Frontier:</span><span className="step-val">{step.frontier.map((item, index) => <span className="tag frontier" key={`${item.node}-${index}`}>{item.node}<sub>{item.f !== undefined ? `f=${Number(item.f).toFixed(1)}` : item.cost !== undefined ? item.cost : ''}</sub></span>)}</span></span>}
       {step.children.length > 0 && <span className="step-row"><span className="step-lbl">Children:</span><span className="step-val"><TagList values={step.children} type="child" /></span></span>}
       {step.explored.length > 0 && <span className="step-row"><span className="step-lbl">Explored:</span><span className="step-val"><TagList values={step.explored} type="explored" /></span></span>}
-      {step.pathSoFar?.length > 1 && <span className="step-row"><span className="step-lbl">Path so far:</span><span className="step-val"><TagList values={step.pathSoFar} type="path" /></span></span>}
+      {step.pathSoFar && step.pathSoFar.length > 1 && <span className="step-row"><span className="step-lbl">Path so far:</span><span className="step-val"><TagList values={step.pathSoFar} type="path" /></span></span>}
       {step.note && <span className="step-row"><span className="step-lbl">Note:</span><span className="step-val note">{step.note}</span></span>}
     </span>
   </button>;
 }
 
-function ResultsPanel({ result, currentStep, stepIndex, onStepSelect }) {
-  const activeRef = useRef(null);
+interface ResultsPanelProps {
+  result: SearchRun | null;
+  currentStep: SearchStep | null;
+  stepIndex: number;
+  onStepSelect: (index: number) => void;
+}
+
+function ResultsPanel({ result, currentStep, stepIndex, onStepSelect }: ResultsPanelProps) {
+  const activeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     activeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [stepIndex, result]);
 
   const steps = result?.data.steps ?? [];
   const found = result?.data.found;
-  const stats = result ? [
+  const stats: [string, string | number][] = result ? [
     ['Algorithm', result.algorithm],
-    ...(found ? [['Path cost', result.data.cost]] : []),
+    ...(found ? [['Path cost', result.data.cost] as [string, number]] : []),
     ['Nodes explored', result.data.nodesExplored],
-    ...(found ? [['Path length', `${result.data.path.length} nodes`]] : []),
+    ...(found ? [['Path length', `${result.data.path.length} nodes`] as [string, string]] : []),
     ['Total steps', steps.length],
   ] : [];
 
@@ -66,19 +100,19 @@ function ResultsPanel({ result, currentStep, stepIndex, onStepSelect }) {
       <div className="result-path">{found ? result.data.path.map((node, index) => <span className="path-part" key={`${node}-${index}`}><span className="tag path">{node}</span>{index < result.data.path.length - 1 && <span className="path-arrow">→</span>}</span>) : <span className="no-path">No path exists</span>}</div>
     </div>}
     <div id="step-log" aria-label="Search steps">
-      {steps.length ? steps.map((step, index) => <StepCard key={step.stepNum} step={step} active={index === stepIndex} goal={found && step.expanding === result.data.path.at(-1)} onClick={() => onStepSelect(index)} innerRef={index === stepIndex ? activeRef : null} />) : <div className="empty-steps"><span className="empty-icon">↗</span><strong>Ready to explore</strong><span>Choose an algorithm and press Run to inspect each decision.</span></div>}
+      {steps.length ? steps.map((step, index) => <StepCard key={step.stepNum} step={step} active={index === stepIndex} goal={Boolean(found) && step.expanding === result?.data.path.at(-1)} onClick={() => onStepSelect(index)} innerRef={index === stepIndex ? activeRef : null} />) : <div className="empty-steps"><span className="empty-icon">↗</span><strong>Ready to explore</strong><span>Choose an algorithm and press Run to inspect each decision.</span></div>}
     </div>
   </aside>;
 }
 
 export default function App() {
-  const [graph, setGraph] = useState(() => createPresetGraph('simple'));
+  const [graph, setGraph] = useState<GraphModel>(() => createPresetGraph('simple'));
   const [presetName, setPresetName] = useState('simple');
-  const [selectedAlgo, setSelectedAlgo] = useState('BFS');
+  const [selectedAlgo, setSelectedAlgo] = useState<AlgorithmId>('BFS');
   const [startNode, setStartNode] = useState(PRESETS.simple.start);
   const [goalNode, setGoalNode] = useState(PRESETS.simple.goal);
   const [dlsLimit, setDlsLimit] = useState(3);
-  const [result, setResult] = useState(null);
+  const [result, setResult] = useState<SearchRun | null>(null);
   const [stepIndex, setStepIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(800);
@@ -91,7 +125,7 @@ export default function App() {
   const nodes = graph.nodes.map((node) => node.id);
   const currentStep = result?.data.steps[stepIndex] ?? null;
   const solutionPath = result?.data.found && stepIndex === result.data.steps.length - 1 ? result.data.path : EMPTY_PATH;
-  const algorithmInfo = ALGORITHMS.find((algorithm) => algorithm.id === selectedAlgo);
+  const algorithmInfo = ALGORITHMS.find((algorithm) => algorithm.id === selectedAlgo) ?? ALGORITHMS[0];
 
   useEffect(() => {
     if (!toast) return undefined;
@@ -119,7 +153,7 @@ export default function App() {
     setPlaying(false);
   }
 
-  function updateGraph(edit) {
+  function updateGraph(edit: (graph: GraphModel) => void) {
     setGraph((previous) => {
       const next = cloneGraph(previous);
       edit(next);
@@ -128,13 +162,15 @@ export default function App() {
     resetSearch();
   }
 
-  function loadPreset(name) {
+  function loadPreset(name: string) {
+    const preset = PRESETS[name];
+    if (!preset) return;
     setGraph(createPresetGraph(name));
     setPresetName(name);
-    setStartNode(PRESETS[name].start);
-    setGoalNode(PRESETS[name].goal);
-    setEdgeFrom(PRESETS[name].nodes[0]);
-    setEdgeTo(PRESETS[name].nodes[1]);
+    setStartNode(preset.start);
+    setGoalNode(preset.goal);
+    setEdgeFrom(preset.nodes[0]);
+    setEdgeTo(preset.nodes[1]);
     resetSearch();
     setToast(`Loaded ${PRESET_LABELS[name]}`);
   }
@@ -154,7 +190,7 @@ export default function App() {
     setPresetName('custom');
   }
 
-  function removeNode(id) {
+  function removeNode(id: string) {
     const remaining = nodes.filter((node) => node !== id);
     updateGraph((next) => next.removeNode(id));
     if (startNode === id) setStartNode(remaining[0] ?? '');
@@ -177,18 +213,27 @@ export default function App() {
     if (startNode === goalNode) { setToast('Start and goal must be different'); return; }
     const algorithms = new SearchAlgorithms(graph);
     try {
-      const method = selectedAlgo.toLowerCase();
-      const data = method === 'dls' ? algorithms.dls(startNode, goalNode, dlsLimit) : algorithms[method](startNode, goalNode);
+      const runners: Record<AlgorithmId, () => SearchResult> = {
+        BFS: () => algorithms.bfs(startNode, goalNode),
+        DFS: () => algorithms.dfs(startNode, goalNode),
+        UCS: () => algorithms.ucs(startNode, goalNode),
+        DLS: () => algorithms.dls(startNode, goalNode, dlsLimit),
+        IDS: () => algorithms.ids(startNode, goalNode),
+        GBFS: () => algorithms.gbfs(startNode, goalNode),
+        ASTAR: () => algorithms.astar(startNode, goalNode),
+      };
+      const data = runners[selectedAlgo]();
       setResult({ algorithm: selectedAlgo, data });
       setStepIndex(0);
       setPlaying(false);
       setToast(`${selectedAlgo}: ${data.steps.length} steps, ${data.nodesExplored} explored`);
     } catch (error) {
-      setToast(`Search failed: ${error.message}`);
+      const message = error instanceof Error ? error.message : String(error);
+      setToast(`Search failed: ${message}`);
     }
   }
 
-  function moveStep(index) {
+  function moveStep(index: number) {
     setPlaying(false);
     setStepIndex(Math.max(0, Math.min(index, (result?.data.steps.length ?? 1) - 1)));
   }
@@ -227,7 +272,7 @@ export default function App() {
       <Section title="Graph Editor — Nodes" color="var(--accent2)">
         <div className="graph-controls"><button className="btn-sm" type="button" onClick={() => updateGraph((next) => next.autoLayout(STAGE_WIDTH, STAGE_HEIGHT))}>⟳ Re-Layout</button><button className="btn-sm danger" type="button" onClick={() => { if (window.confirm('Clear the entire graph?')) { updateGraph((next) => { next.nodes = []; next.edges = []; next.nodePositions.clear(); next.heuristics.clear(); }); setStartNode(''); setGoalNode(''); setEdgeFrom(''); setEdgeTo(''); setPresetName('custom'); } }}>⌫ Clear All</button></div>
         <div className="node-list">{nodes.map((id) => <div className="node-item" key={id}><span className={`node-circle ${id === startNode ? 'start' : id === goalNode ? 'goal' : ''}`}>{id.slice(0, 1)}</span><span className="node-name">{id}{id === startNode && <small className="start-label"> (start)</small>}{id === goalNode && <small className="goal-label"> (goal)</small>}</span><button type="button" className="icon-btn del" aria-label={`Delete node ${id}`} title={`Delete ${id}`} onClick={() => removeNode(id)}>✕</button></div>)}</div>
-        <form className="add-form" onSubmit={(event) => { event.preventDefault(); addNode(); }}><input aria-label="New node name" type="text" value={newNode} onChange={(event) => setNewNode(event.target.value)} placeholder="Node name" maxLength="20" /><button className="btn-add" type="submit">+ Node</button></form>
+        <form className="add-form" onSubmit={(event) => { event.preventDefault(); addNode(); }}><input aria-label="New node name" type="text" value={newNode} onChange={(event) => setNewNode(event.target.value)} placeholder="Node name" maxLength={20} /><button className="btn-add" type="submit">+ Node</button></form>
       </Section>
 
       <Section title="Graph Editor — Edges" color="var(--accent2)">
@@ -240,7 +285,7 @@ export default function App() {
     </aside>
 
     <main id="center-panel">
-      <div id="canvas-wrapper"><Suspense fallback={<div className="graph-loading" role="status">Loading 3D graph…</div>}><GraphScene graph={graph} step={currentStep} solutionPath={solutionPath} startNode={startNode} goalNode={goalNode} selectedAlgo={selectedAlgo} onPositionChange={(id, position) => setGraph((previous) => { const next = cloneGraph(previous); next.nodePositions.set(id, position); return next; })} /></Suspense><div className="canvas-tip">Drag nodes to arrange the graph</div></div>
+      <div id="canvas-wrapper"><Suspense fallback={<div className="graph-loading" role="status">Loading 3D graph…</div>}><GraphScene graph={graph} step={currentStep} solutionPath={solutionPath} startNode={startNode} goalNode={goalNode} selectedAlgo={selectedAlgo} onPositionChange={(id: string, position: Position) => setGraph((previous) => { const next = cloneGraph(previous); next.nodePositions.set(id, position); return next; })} /></Suspense><div className="canvas-tip">Drag nodes to arrange the graph</div></div>
       <div className="legend">{[['start', 'Start'], ['goal', 'Goal'], ['current', 'Expanding'], ['frontier', 'Frontier'], ['explored', 'Explored'], ['path', 'Solution Path']].map(([key, label]) => <div className="legend-item" key={key}><span className={`legend-dot ${key}`} />{label}</div>)}</div>
     </main>
     <ResultsPanel result={result} currentStep={currentStep} stepIndex={stepIndex} onStepSelect={moveStep} />

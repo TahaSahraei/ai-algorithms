@@ -1,26 +1,62 @@
-import { GraphModel } from './graph.js';
+import { GraphModel } from './graph';
 
-/** @typedef {{ node: string, cost: number, heuristic?: number, f?: number }} FrontierEntry */
-/** @typedef {{ stepNum: number, action: string, expanding: string|null, frontier: FrontierEntry[], explored: string[], children: string[], pathSoFar: string[]|null, note: string|null }} SearchStep */
-/** @typedef {{ found: boolean, path: string[], cost: number, nodesExplored: number, steps: SearchStep[] }} SearchResult */
+export interface FrontierEntry {
+  node: string;
+  cost: number;
+  heuristic?: number;
+  f?: number;
+}
+
+export interface SearchStep {
+  stepNum: number;
+  action: string;
+  expanding: string | null;
+  frontier: FrontierEntry[];
+  explored: string[];
+  children: string[];
+  pathSoFar: string[] | null;
+  note: string | null;
+}
+
+export interface SearchResult {
+  found: boolean;
+  path: string[];
+  cost: number;
+  nodesExplored: number;
+  steps: SearchStep[];
+}
+
+type ParentMap = Map<string, string | null>;
+
+interface DlsFound {
+  found: true;
+  parentMap: ParentMap;
+  cost: number;
+}
+
+interface DlsNotFound {
+  found: false;
+}
+
+type DlsResult = DlsFound | DlsNotFound;
 
 export class SearchAlgorithms {
-  constructor(graph) {
-    /** @type {GraphModel} */
+  graph: GraphModel;
+
+  constructor(graph: GraphModel) {
     this.graph = graph;
   }
 
   /**
    * BFS — Breadth-First Search
-   * @param {string} start @param {string} goal @returns {SearchResult}
    */
-  bfs(start, goal) {
-    const steps = [];
-    const explored = new Set();
+  bfs(start: string, goal: string): SearchResult {
+    const steps: SearchStep[] = [];
+    const explored = new Set<string>();
     // Frontier: [{node, parent, cost, depth}]
-    const frontier = [{ node: start, parent: null, cost: 0, depth: 0 }];
+    const frontier = [{ node: start, parent: null as string | null, cost: 0, depth: 0 }];
     // parentMap for path reconstruction
-    const parentMap = new Map([[start, null]]);
+    const parentMap: ParentMap = new Map([[start, null]]);
     const costMap = new Map([[start, 0]]);
     let stepNum = 0;
 
@@ -28,7 +64,7 @@ export class SearchAlgorithms {
       frontier.map(f => ({ node: f.node, cost: f.cost })), [], [], null, 'FIFO Queue'));
 
     while (frontier.length > 0) {
-      const current = frontier.shift();
+      const current = frontier.shift()!;
       if (explored.has(current.node)) continue;
       explored.add(current.node);
 
@@ -77,11 +113,11 @@ export class SearchAlgorithms {
   /**
    * DFS — Depth-First Search
    */
-  dfs(start, goal) {
-    const steps = [];
-    const explored = new Set();
-    const stack = [{ node: start, parent: null, cost: 0, depth: 0 }];
-    const parentMap = new Map([[start, null]]);
+  dfs(start: string, goal: string): SearchResult {
+    const steps: SearchStep[] = [];
+    const explored = new Set<string>();
+    const stack = [{ node: start, parent: null as string | null, cost: 0, depth: 0 }];
+    const parentMap: ParentMap = new Map([[start, null]]);
     const costMap = new Map([[start, 0]]);
     let stepNum = 0;
 
@@ -89,7 +125,7 @@ export class SearchAlgorithms {
       [{ node: start, cost: 0 }], [], [], null, 'LIFO Stack'));
 
     while (stack.length > 0) {
-      const current = stack.pop();
+      const current = stack.pop()!;
       if (explored.has(current.node)) continue;
       explored.add(current.node);
 
@@ -131,12 +167,12 @@ export class SearchAlgorithms {
   /**
    * UCS — Uniform Cost Search
    */
-  ucs(start, goal) {
-    const steps = [];
-    const explored = new Set();
+  ucs(start: string, goal: string): SearchResult {
+    const steps: SearchStep[] = [];
+    const explored = new Set<string>();
     // Priority queue: sorted by cost
-    const frontier = [{ node: start, parent: null, cost: 0 }];
-    const parentMap = new Map([[start, null]]);
+    const frontier = [{ node: start, parent: null as string | null, cost: 0 }];
+    const parentMap: ParentMap = new Map([[start, null]]);
     const costMap = new Map([[start, 0]]);
     let stepNum = 0;
 
@@ -145,7 +181,7 @@ export class SearchAlgorithms {
 
     while (frontier.length > 0) {
       frontier.sort((a, b) => a.cost - b.cost);
-      const current = frontier.shift();
+      const current = frontier.shift()!;
       if (explored.has(current.node)) continue;
       explored.add(current.node);
 
@@ -197,8 +233,8 @@ export class SearchAlgorithms {
   /**
    * DLS — Depth-Limited Search
    */
-  dls(start, goal, limit) {
-    const steps = [];
+  dls(start: string, goal: string, limit: number): SearchResult {
+    const steps: SearchStep[] = [];
     let stepNum = 0;
 
     steps.push(this._step(++stepNum, `Initialize DLS with depth limit = ${limit}`, null,
@@ -209,16 +245,37 @@ export class SearchAlgorithms {
     const result = this._dlsRecursive(start, goal, limit, 0, 0, new Map([[start, null]]),
       new Set(), new Set(), steps, counter, exploredCounter);
 
+    if (result.found) {
+      return {
+        found: true,
+        path: this._reconstructPath(result.parentMap, goal),
+        cost: result.cost || 0,
+        nodesExplored: exploredCounter.nodesExplored,
+        steps
+      };
+    }
     return {
-      found: result.found,
-      path: result.found ? this._reconstructPath(result.parentMap, goal) : [],
-      cost: result.cost || 0,
+      found: false,
+      path: [],
+      cost: 0,
       nodesExplored: exploredCounter.nodesExplored,
       steps
     };
   }
 
-  _dlsRecursive(node, goal, limit, depth, cost, parentMap, pathSet, explored, steps, counter, exploredCounter) {
+  _dlsRecursive(
+    node: string,
+    goal: string,
+    limit: number,
+    depth: number,
+    cost: number,
+    parentMap: ParentMap,
+    pathSet: Set<string>,
+    explored: Set<string>,
+    steps: SearchStep[],
+    counter: { stepNum: number },
+    exploredCounter: { nodesExplored: number },
+  ): DlsResult {
     pathSet.add(node);
     explored.add(node);
     exploredCounter.nodesExplored++;
@@ -261,8 +318,8 @@ export class SearchAlgorithms {
   /**
    * IDS — Iterative Deepening Search
    */
-  ids(start, goal) {
-    const allSteps = [];
+  ids(start: string, goal: string): SearchResult {
+    const allSteps: SearchStep[] = [];
     let totalNodesExplored = 0;
     let stepNum = 0;
 
@@ -272,8 +329,8 @@ export class SearchAlgorithms {
 
       const counter = { stepNum };
       const exploredCounter = { nodesExplored: 0 };
-      const parentMap = new Map([[start, null]]);
-      const explored = new Set();
+      const parentMap: ParentMap = new Map([[start, null]]);
+      const explored = new Set<string>();
       const result = this._dlsRecursive(start, goal, limit, 0, 0, parentMap,
         new Set(), explored, allSteps, counter, exploredCounter);
       stepNum = counter.stepNum;
@@ -296,11 +353,11 @@ export class SearchAlgorithms {
   /**
    * GBFS — Greedy Best-First Search
    */
-  gbfs(start, goal) {
-    const steps = [];
-    const explored = new Set();
-    const frontier = [{ node: start, parent: null, cost: 0, h: this.graph.getHeuristic(start) }];
-    const parentMap = new Map([[start, null]]);
+  gbfs(start: string, goal: string): SearchResult {
+    const steps: SearchStep[] = [];
+    const explored = new Set<string>();
+    const frontier = [{ node: start, parent: null as string | null, cost: 0, h: this.graph.getHeuristic(start) }];
+    const parentMap: ParentMap = new Map([[start, null]]);
     const costMap = new Map([[start, 0]]);
     let stepNum = 0;
 
@@ -312,7 +369,7 @@ export class SearchAlgorithms {
 
     while (frontier.length > 0) {
       frontier.sort((a, b) => a.h - b.h);
-      const current = frontier.shift();
+      const current = frontier.shift()!;
       if (explored.has(current.node)) continue;
       explored.add(current.node);
 
@@ -360,16 +417,16 @@ export class SearchAlgorithms {
   /**
    * A* — A-Star Search
    */
-  astar(start, goal) {
-    const steps = [];
-    const explored = new Set();
-    const gMap = new Map([[start, 0]]);
+  astar(start: string, goal: string): SearchResult {
+    const steps: SearchStep[] = [];
+    const explored = new Set<string>();
+    const gMap = new Map<string, number>([[start, 0]]);
     const frontier = [{
-      node: start, parent: null,
+      node: start, parent: null as string | null,
       g: 0, h: this.graph.getHeuristic(start),
       f: this.graph.getHeuristic(start)
     }];
-    const parentMap = new Map([[start, null]]);
+    const parentMap: ParentMap = new Map([[start, null]]);
     let stepNum = 0;
 
     steps.push(this._step(++stepNum,
@@ -380,7 +437,7 @@ export class SearchAlgorithms {
 
     while (frontier.length > 0) {
       frontier.sort((a, b) => a.f - b.f);
-      const current = frontier.shift();
+      const current = frontier.shift()!;
       if (explored.has(current.node)) continue;
       explored.add(current.node);
 
@@ -444,9 +501,9 @@ export class SearchAlgorithms {
   }
 
   // Helpers
-  _reconstructPath(parentMap, node) {
-    const path = [];
-    let cur = node;
+  _reconstructPath(parentMap: ParentMap, node: string): string[] {
+    const path: string[] = [];
+    let cur: string | null | undefined = node;
     while (cur !== null && cur !== undefined) {
       path.unshift(cur);
       cur = parentMap.get(cur);
@@ -454,10 +511,17 @@ export class SearchAlgorithms {
     return path;
   }
 
-  _step(stepNum, action, expanding, frontier, explored, children, pathSoFar, note) {
+  _step(
+    stepNum: number,
+    action: string,
+    expanding: string | null,
+    frontier: FrontierEntry[],
+    explored: string[],
+    children: string[],
+    pathSoFar: string[] | null,
+    note: string | null,
+  ): SearchStep {
     return { stepNum, action, expanding, frontier: frontier || [], explored: explored || [],
       children: children || [], pathSoFar, note };
   }
 }
-
-

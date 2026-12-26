@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { STAGE_HEIGHT, STAGE_WIDTH } from '../lib/createGraph.js';
-import GraphLabels from './GraphLabels.jsx';
+import { STAGE_HEIGHT, STAGE_WIDTH } from '../lib/createGraph';
+import type { GraphModel, Position } from '../lib/graph';
+import type { SearchStep } from '../lib/search';
+import GraphLabels from './GraphLabels';
+import type { Viewport } from './GraphLabels';
 
 const COLORS = {
   default: '#65718d', start: '#34d399', goal: '#f87171',
@@ -9,11 +12,33 @@ const COLORS = {
   child: '#f87171', path: '#34d399',
 };
 
-function worldPosition(position) {
+interface Disposable {
+  dispose: () => void;
+}
+
+type PulseRing = THREE.Mesh<THREE.TorusGeometry, THREE.MeshBasicMaterial>;
+
+interface GraphGroupData {
+  resources?: Set<Disposable>;
+  nodeMeshes?: THREE.Mesh[];
+  pulseRings?: PulseRing[];
+}
+
+interface GraphSceneProps {
+  graph: GraphModel;
+  step: SearchStep | null;
+  solutionPath: string[];
+  startNode: string;
+  goalNode: string;
+  selectedAlgo: string;
+  onPositionChange: (id: string, position: Position) => void;
+}
+
+function worldPosition(position: Position): THREE.Vector3 {
   return new THREE.Vector3(position.x - STAGE_WIDTH / 2, STAGE_HEIGHT / 2 - position.y, 0);
 }
 
-function addLine(group, from, to, color, radius, resources) {
+function addLine(group: THREE.Group, from: THREE.Vector3, to: THREE.Vector3, color: string, radius: number, resources: Set<Disposable>): void {
   const direction = new THREE.Vector3().subVectors(to, from);
   const geometry = new THREE.CylinderGeometry(radius, radius, direction.length(), 8);
   const material = new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.2 });
@@ -25,13 +50,14 @@ function addLine(group, from, to, color, radius, resources) {
   resources.add(material);
 }
 
-function renderGraph(group, graph, step, solutionPath, startNode, goalNode) {
+function renderGraph(group: THREE.Group, graph: GraphModel, step: SearchStep | null, solutionPath: string[], startNode: string, goalNode: string): void {
+  const data = group.userData as GraphGroupData;
   while (group.children.length) group.remove(group.children[0]);
-  for (const resource of group.userData.resources ?? []) resource.dispose();
-  const resources = new Set();
-  group.userData.resources = resources;
-  group.userData.nodeMeshes = [];
-  group.userData.pulseRings = [];
+  for (const resource of data.resources ?? []) resource.dispose();
+  const resources = new Set<Disposable>();
+  data.resources = resources;
+  data.nodeMeshes = [];
+  data.pulseRings = [];
 
   const frontier = new Set(step?.frontier.map((item) => item.node) ?? []);
   const explored = new Set(step?.explored ?? []);
@@ -93,35 +119,35 @@ function renderGraph(group, graph, step, solutionPath, startNode, goalNode) {
     sphere.position.copy(point);
     sphere.userData.nodeId = node.id;
     group.add(sphere);
-    group.userData.nodeMeshes.push(sphere);
+    data.nodeMeshes.push(sphere);
     resources.add(geometry);
     resources.add(material);
 
     const ringGeometry = new THREE.TorusGeometry(22.5, step?.expanding === node.id ? 3.2 : 2, 10, 48);
     const ringMaterial = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, depthTest: false });
-    const ring = new THREE.Mesh(ringGeometry, ringMaterial);
+    const ring: PulseRing = new THREE.Mesh(ringGeometry, ringMaterial);
     ring.position.copy(point);
     ring.position.z = 7;
     group.add(ring);
     resources.add(ringGeometry);
     resources.add(ringMaterial);
-    if (step?.expanding === node.id) group.userData.pulseRings.push(ring);
+    if (step?.expanding === node.id) data.pulseRings.push(ring);
 
   }
 }
 
-export default function GraphScene({ graph, step, solutionPath, startNode, goalNode, selectedAlgo, onPositionChange }) {
-  const containerRef = useRef(null);
-  const sceneRef = useRef(null);
+export default function GraphScene({ graph, step, solutionPath, startNode, goalNode, selectedAlgo, onPositionChange }: GraphSceneProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const sceneRef = useRef<{ scene: THREE.Scene; camera: THREE.OrthographicCamera; renderer: THREE.WebGLRenderer; group: THREE.Group } | null>(null);
   const onPositionChangeRef = useRef(onPositionChange);
   const [error, setError] = useState(false);
-  const [viewport, setViewport] = useState({ width: 0, height: 0, scale: 1 });
+  const [viewport, setViewport] = useState<Viewport>({ width: 0, height: 0, scale: 1 });
   onPositionChangeRef.current = onPositionChange;
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return undefined;
-    let renderer;
+    let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     } catch {
@@ -172,24 +198,25 @@ export default function GraphScene({ graph, step, solutionPath, startNode, goalN
     const raycaster = new THREE.Raycaster();
     const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
     const pointer = new THREE.Vector2();
-    let drag = null;
-    const worldAt = (event) => {
+    let drag: { id: string; offset: THREE.Vector3 } | null = null;
+    const worldAt = (event: PointerEvent): THREE.Vector3 | null => {
       const rect = renderer.domElement.getBoundingClientRect();
       pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
       raycaster.setFromCamera(pointer, camera);
       return raycaster.ray.intersectPlane(plane, new THREE.Vector3());
     };
-    const pointerDown = (event) => {
+    const pointerDown = (event: PointerEvent) => {
       worldAt(event);
-      const intersections = raycaster.intersectObjects(group.userData.nodeMeshes ?? []);
+      const intersections = raycaster.intersectObjects(groupChildren(group));
       if (!intersections.length) return;
       const mesh = intersections[0].object;
       const world = worldAt(event);
-      drag = { id: mesh.userData.nodeId, offset: new THREE.Vector3().subVectors(mesh.position, world) };
+      if (!world) return;
+      drag = { id: mesh.userData.nodeId as string, offset: new THREE.Vector3().subVectors(mesh.position, world) };
       renderer.domElement.setPointerCapture(event.pointerId);
       renderer.domElement.style.cursor = 'grabbing';
     };
-    const pointerMove = (event) => {
+    const pointerMove = (event: PointerEvent) => {
       if (!drag) return;
       const world = worldAt(event);
       if (!world) return;
@@ -203,9 +230,10 @@ export default function GraphScene({ graph, step, solutionPath, startNode, goalN
     renderer.domElement.addEventListener('pointerup', pointerUp);
     renderer.domElement.addEventListener('pointercancel', pointerUp);
 
-    let frame;
-    const animate = (time) => {
-      for (const ring of group.userData.pulseRings ?? []) {
+    let frame = 0;
+    const animate = (time: number) => {
+      const rings = (group.userData as GraphGroupData).pulseRings ?? [];
+      for (const ring of rings) {
         ring.material.opacity = 0.7 + 0.3 * Math.sin(time * 0.004);
         ring.scale.setScalar(1 + 0.1 * Math.sin(time * 0.004));
       }
@@ -221,7 +249,7 @@ export default function GraphScene({ graph, step, solutionPath, startNode, goalN
       renderer.domElement.removeEventListener('pointermove', pointerMove);
       renderer.domElement.removeEventListener('pointerup', pointerUp);
       renderer.domElement.removeEventListener('pointercancel', pointerUp);
-      for (const resource of group.userData.resources ?? []) resource.dispose();
+      for (const resource of (group.userData as GraphGroupData).resources ?? []) resource.dispose();
       grid.geometry.dispose();
       grid.material.dispose();
       renderer.dispose();
@@ -239,4 +267,8 @@ export default function GraphScene({ graph, step, solutionPath, startNode, goalN
     {error && <div className="webgl-error">WebGL is unavailable in this browser. The graph editor and search steps remain available.</div>}
     <GraphLabels graph={graph} step={step} startNode={startNode} goalNode={goalNode} selectedAlgo={selectedAlgo} viewport={viewport} />
   </div>;
+}
+
+function groupChildren(group: THREE.Group): THREE.Object3D[] {
+  return (group.userData as GraphGroupData).nodeMeshes ?? [];
 }

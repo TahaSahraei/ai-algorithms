@@ -1,14 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { GraphModel } from './graph.js';
-import { SearchAlgorithms } from './search.js';
-import { createPresetGraph } from './createGraph.js';
+import { GraphModel } from './graph';
+import { SearchAlgorithms } from './search';
+import { createPresetGraph } from './createGraph';
 
 describe('search algorithms', () => {
   it('finds a route on the simple preset with every algorithm', () => {
     const graph = createPresetGraph('simple');
     const search = new SearchAlgorithms(graph);
-    for (const name of ['bfs', 'dfs', 'ucs', 'dls', 'ids', 'gbfs', 'astar']) {
-      const result = name === 'dls' ? search.dls('A', 'F', 3) : search[name]('A', 'F');
+    const runners = {
+      bfs: () => search.bfs('A', 'F'),
+      dfs: () => search.dfs('A', 'F'),
+      ucs: () => search.ucs('A', 'F'),
+      dls: () => search.dls('A', 'F', 3),
+      ids: () => search.ids('A', 'F'),
+      gbfs: () => search.gbfs('A', 'F'),
+      astar: () => search.astar('A', 'F'),
+    };
+    for (const [name, run] of Object.entries(runners)) {
+      const result = run();
       expect(result.found, name).toBe(true);
       expect(result.path[0], name).toBe('A');
       expect(result.path.at(-1), name).toBe('F');
@@ -31,10 +40,17 @@ describe('search algorithms', () => {
     for (const name of ['simple', 'tree', 'grid', 'romania']) {
       const graph = createPresetGraph(name);
       const start = graph.nodes[0].id;
-      const goal = graph.nodes.at(-1).id;
+      const goal = graph.nodes.at(-1)!.id;
       const search = new SearchAlgorithms(graph);
-      for (const algorithm of ['bfs', 'dfs', 'ucs', 'gbfs', 'astar']) {
-        const result = search[algorithm](start, goal);
+      const runners = {
+        bfs: () => search.bfs(start, goal),
+        dfs: () => search.dfs(start, goal),
+        ucs: () => search.ucs(start, goal),
+        gbfs: () => search.gbfs(start, goal),
+        astar: () => search.astar(start, goal),
+      };
+      for (const [algorithm, run] of Object.entries(runners)) {
+        const result = run();
         expect(result.found, `${name}/${algorithm}`).toBe(true);
         expect(result.path[0]).toBe(start);
         expect(result.path.at(-1)).toBe(goal);
